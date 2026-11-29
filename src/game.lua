@@ -1049,13 +1049,18 @@ function G:holdGround()
   if n > 0 then self:notice(string.format("%d unit%s holding ground: they fire at anything in range but won't move. Any order releases them.", n, n == 1 and "" or "s"), 2) end
 end
 
+-- S: stop where you are. In Commander Arena and Commander Craft the unit then stays put until
+-- its next order (like hold ground: it fires at anything in range but won't chase or walk
+-- toward whatever shoots it), so a stopped hero doesn't wander off after a creep
 function G:stop()
+  local hold = self.arena or self.craft
   for _, u in ipairs(self:selectedMobile()) do
     if not self.world:isFleeing(u) then
       u.orders = {}
       u.path = nil
       u.chase = nil
       u.homeX, u.homeY = u.x, u.y
+      if hold then u.holdGround, u.kite, u.retaliate = true, nil, nil end
     end
   end
 end

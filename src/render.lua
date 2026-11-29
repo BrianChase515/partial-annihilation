@@ -4,6 +4,7 @@ local U = require("src.util")
 
 local R = {}
 local ICONS = require("src.icons")
+local SPRITES = require("src.sprites")
 
 local fonts = {}
 local function font(size)
@@ -123,6 +124,14 @@ function R.drawEntity(e, cam, selected)
       lg.setColor(cr, cg, cb, 0.9)
       lg.setLineWidth(1.5)
       rrect("line", x, y, w - 4, h - 4, 4)
+    elseif SPRITES.draw(e, cr, cg, cb) then
+      -- a picture (src/sprites.lua); the factory still shows what it's building
+      if d.factory and e.queue and #e.queue > 0 then
+        lg.setColor(0, 0, 0, 0.6)
+        lg.rectangle("fill", x - w / 2 + 5, y - h / 2 + 4, w - 10, 6)
+        lg.setColor(1, 1, 1, 0.85)
+        lg.rectangle("fill", x - w / 2 + 6, y - h / 2 + 5, (w - 12) * e.progress, 4)
+      end
     else
       lg.setColor(0, 0, 0, 0.35)
       rrect("fill", x + 3, y + 4, w - 4, h - 4, 5)
@@ -254,7 +263,9 @@ function R.drawEntity(e, cam, selected)
     local r = d.radius
     local x, y = e.x, e.y
     local dom = d.domain
-    if dom == "air" then
+    if SPRITES.draw(e, cr, cg, cb) then
+      -- a picture (src/sprites.lua)
+    elseif dom == "air" then
       -- shadow
       lg.setColor(0, 0, 0, 0.3)
       local a = e.angle
@@ -797,9 +808,12 @@ function R.drawWorld(cam, game)
   end
 
   -- effects
+  local SKILLFX = require("src.skillfx")
   for _, fx in ipairs(world.effects) do
     local k = fx.t / fx.life
-    if fx.kind == "label" then
+    if not groovy() and SKILLFX.draw(fx, k, world.time) then
+      -- a hero skill (src/skillfx.lua)
+    elseif fx.kind == "label" then
       -- floating text (skill call-outs): rises and fades, constant size on screen
       local zs = 1 / math.max(0.5, cam.zoom)
       local f = font(fx.size or 14)

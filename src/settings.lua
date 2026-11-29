@@ -78,11 +78,12 @@ local ROWS = {
 function Set.rects()
   local lg = love.graphics
   local w, h = lg.getDimensions()
-  local pw, ph = 640, 120 + #ROWS * 44 + 70
+  local step = math.min(44, math.floor((h - 200) / #ROWS))
+  local pw, ph = 640, 120 + #ROWS * step + 70
   local x, y = (w - pw) / 2, (h - ph) / 2
   local r = { panel = { x = x, y = y, w = pw, h = ph }, rows = {} }
   for i, row in ipairs(ROWS) do
-    local yy = y + 64 + (i - 1) * 44
+    local yy = y + 64 + (i - 1) * step
     r.rows[i] = { row = row, y = yy,
       minus = { x = x + pw - 230, y = yy, w = 34, h = 32 },
       val = { x = x + pw - 192, y = yy, w = 138, h = 32 },

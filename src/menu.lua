@@ -90,12 +90,15 @@ local function ser(v)
   return "nil"
 end
 local function loadMemory()
+  -- the dev tools (smoke test, screenshots...) start from the defaults, not the player's last setup
+  if smoke then return nil end
   local ok, chunk = pcall(love.filesystem.load, MEMFILE)
   if not ok or not chunk then return nil end
   local ok2, t = pcall(chunk)
   return ok2 and type(t) == "table" and t or nil
 end
 function Menu:remember()
+  if smoke then return end -- (dev tools never overwrite the player's setup)
   local mem = { mode = self.mode, sizeI = self.size, waterI = self.water, slots = self.slots, mods = self.mods,
     arenaSetup = self.arena, craftSetup = self.craft, rts = RTS_SETUP, coh = COH_SETUP }
   pcall(love.filesystem.write, MEMFILE, "return " .. ser(mem))

@@ -53,6 +53,10 @@ def render(_=None):
     with open(os.path.join(ROOT, "LEADERBOARD.md"), "w") as f:
         f.write("\n".join(lines) + "\n")
 
+def cell(v, n):
+    # text from the issue goes into a Markdown table: no column breaks, links or HTML
+    return re.sub(r"[|<>\[\]()`*_\\]", "/", v)[:n]
+
 def reply(text):
     with open(REPLY, "w") as f: f.write(text)
 
@@ -78,8 +82,8 @@ def submit():
         reply("This score didn't pass the check, so it wasn't added."); return 1
     name = issue["user"]["login"]
     mode = "arena" if fields.get("mode") == "arena" else "rts"
-    entry = {"name": name, "score": score, "result": fields["result"], "time": fields["time"],
-             "players": fields.get("players", "?"), "lineup": fields.get("lineup", "").replace("|", "/")[:80],
+    entry = {"name": name, "score": score, "result": cell(fields["result"], 24), "time": cell(fields["time"], 12),
+             "players": cell(fields.get("players", "?"), 24), "lineup": cell(fields.get("lineup", ""), 80),
              "date": datetime.date.today().isoformat(), "issue": issue["number"]}
     board = load(mode)
     old = next((e for e in board if e["name"] == name), None)
