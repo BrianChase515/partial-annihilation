@@ -6,7 +6,7 @@ Land, sea and air. Up to 4 players with teams. Procedural maps. About 1.5 MB of 
 
 ![A 2v2 battle](screenshots/rts-battle.gif)
 
-**[Watch the trailer (2:28)](https://github.com/BrianChase515/partial-annihilation/raw/main/media/partial-annihilation-trailer.mp4)**, a tour of the modes and features narrated by the game's maker.
+**[Watch the trailer (2:28)](https://brianchase515.github.io/partial-annihilation/trailer.mp4)**, a tour of the modes and features narrated by the game's maker.
 
 **[Play it in your browser](https://brianchase515.github.io/partial-annihilation/)**, or [download](#download) it for Windows, Mac, Linux and the Steam Deck.
 
