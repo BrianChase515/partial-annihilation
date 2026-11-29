@@ -92,7 +92,10 @@ end
 local function loadMemory()
   -- the dev tools (smoke test, screenshots...) start from the defaults, not the player's last setup
   if smoke then return nil end
-  local ok, chunk = pcall(love.filesystem.load, MEMFILE)
+  -- (check first: in the browser build, loading a missing file crashes the engine even
+  -- inside pcall - it can't catch the C++ error)
+  local ok, chunk = false, nil
+  if love.filesystem.getInfo(MEMFILE) then ok, chunk = pcall(love.filesystem.load, MEMFILE) end
   if not ok or not chunk then return nil end
   local ok2, t = pcall(chunk)
   return ok2 and type(t) == "table" and t or nil
@@ -826,6 +829,7 @@ function Menu:draw()
   local hoverProf, hoverMod, hoverClass, hoverTmpl
   self.hoverLevel, self.hoverRace, self.hoverHero, self.hoverMap = nil, nil, nil, nil
   for _, r in ipairs(self:rects()) do
+    repeat -- (a one-pass loop: `break` skips to the next item; the browser's Lua 5.1 has no goto)
     if r.card then
       local hov = mx >= r.x and mx <= r.x + r.w and my >= r.y and my <= r.y + r.h
       local cth = THEMES[r.tab] or THEMES.rts
@@ -854,7 +858,7 @@ function Menu:draw()
         lg.setColor(1, 1, 1, 0.45)
         lg.print(r.tag, r.x + r.w - 10 - R.font(11):getWidth(r.tag), r.y + 12)
       end
-      goto nextRect
+      break
     end
     if r.rowLabel then
       lg.setFont(R.font(16))
@@ -936,7 +940,7 @@ function Menu:draw()
         end
       end
     end
-    ::nextRect::
+    until true
   end
   if self.mode == "craft" then
     self:drawCraftInfo(x0, y, w, h, self.hoverRace, self.hoverHero)

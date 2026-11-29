@@ -260,10 +260,11 @@ function AI:useSkills(c, enemyC, danger)
     end
   end
   for slot = 1, 4 do
+    repeat -- (a one-pass loop: `break` skips to the next item; the browser's Lua 5.1 has no goto)
     local sk = c.skills[slot]
     if sk and w.time >= sk.readyAt then
       local def = ARENA.SKILLS[sk.key]
-      if def.tags[1] == "stance" then goto continue end
+      if def.tags[1] == "stance" then break end
       local tags = {}
       for _, tg in ipairs(def.tags) do tags[tg] = true end
       local tx, ty, go
@@ -306,7 +307,7 @@ function AI:useSkills(c, enemyC, danger)
         if ARENA.useSkill(w, c, slot, tx or c.x, ty or c.y) then return end
       end
     end
-    ::continue::
+    until true
   end
 end
 

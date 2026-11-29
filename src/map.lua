@@ -1288,11 +1288,12 @@ function M:buildImages()
     P = 8
     id = self:terrainCPU(P, tiles)
   end
-  local ok, img = pcall(love.graphics.newImage, id, { mipmaps = true })
+  -- (no mipmaps in the browser: WebGL 1 can't mipmap a texture whose size isn't a power of two)
+  local ok, img = pcall(love.graphics.newImage, id, { mipmaps = not web })
   if not ok then img = love.graphics.newImage(id) end
   self.image = img
   self.image:setFilter("linear", "linear")
-  pcall(function() self.image:setMipmapFilter("linear") end)
+  if not web then pcall(function() self.image:setMipmapFilter("linear") end) end
   self.imagePx = P
 
   -- minimap image: 1 px per tile

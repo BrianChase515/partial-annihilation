@@ -39,7 +39,10 @@ end
 function GH.load()
   if GH.data then return GH.data end
   local data
-  local ok, chunk = pcall(love.filesystem.load, fileName())
+  -- (check first: in the browser build, loading a missing file crashes the engine even
+  -- inside pcall - it can't catch the C++ error)
+  local ok, chunk = false, nil
+  if love.filesystem.getInfo(fileName()) then ok, chunk = pcall(love.filesystem.load, fileName()) end
   if ok and chunk then
     local ok2, t = pcall(chunk)
     if ok2 and type(t) == "table" then data = t end

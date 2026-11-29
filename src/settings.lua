@@ -16,7 +16,10 @@ local function ser(t)
 end
 
 function Set.load()
-  local ok, chunk = pcall(love.filesystem.load, Set.FILE)
+  -- (check first: in the browser build, loading a missing file crashes the engine even
+  -- inside pcall - it can't catch the C++ error)
+  local ok, chunk = false, nil
+  if love.filesystem.getInfo(Set.FILE) then ok, chunk = pcall(love.filesystem.load, Set.FILE) end
   if ok and chunk then
     local ok2, t = pcall(chunk)
     if ok2 and type(t) == "table" then

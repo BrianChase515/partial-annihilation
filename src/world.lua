@@ -147,12 +147,13 @@ function W.new(opts)
   end
   -- commanders
   for t = 1, self.np do
+    repeat -- (a one-pass loop: `break` skips to the next item; the browser's Lua 5.1 has no goto)
     local s = self.map.starts[t]
     local x, y = self.map:center(s.x, s.y)
     if self.mods.squads and not opts.arena and not opts.craft then
       -- Squad Tactics: no Commander - the HQ and the squads are placed after this loop
       self.teams[t].startX, self.teams[t].startY = x, y
-      goto continue
+      break
     end
     if self.mods.apoc and not opts.arena and not opts.craft then
       -- Post-Apocalypse: no Commander, just one Constructor to rebuild from
@@ -163,7 +164,7 @@ function W.new(opts)
       -- it stands in as the side's "leader" for the camera and HUD, but losing it isn't losing
       self.teams[t].commander = b
       self.teams[t].startX, self.teams[t].startY = x, y
-      goto continue
+      break
     end
     do
     local c = self:spawn("commander", t, x, y)
@@ -217,7 +218,7 @@ function W.new(opts)
     -- to. A base that's lost them (or a player who led the enemy home) is still fair game
     if self.rtsTune and (self.rtsTune.dropTowers or 0) > 0 then self.pendingDrops = self.pendingDrops or {}; self.pendingDrops[#self.pendingDrops + 1] = { t = t, x = x, y = y } end
     end
-    ::continue::
+    until true
   end
   if opts.arena then
     ARENA.setup(self, opts)

@@ -1,12 +1,25 @@
 # Partial Annihilation
 
-**A lightweight real-time strategy game for the Mac, in the spirit of Total Annihilation, where the units are shapes and numbers, your Commander levels up like a roguelike hero, and the soundtrack goes to war with you.**
+**A lightweight real-time strategy game for the Mac, in the spirit of Total Annihilation, with crisp, chunky vector art drawn entirely in code, where your Commander levels up like a roguelike hero, and the soundtrack goes to war with you.**
 
-Land, sea and air. Up to 4 players with teams. Procedural maps. About 130 KB of Lua plus about 50 MB of music, on the tiny [LÖVE](https://love2d.org) engine, running natively on Apple Silicon. It was built to stay out of the way on a machine that's busy doing other things, like running a local AI model.
+Land, sea and air. Up to 4 players with teams. Procedural maps. About 1.5 MB of Lua plus about 50 MB of music, on the tiny [LÖVE](https://love2d.org) engine, running natively on Apple Silicon. It was built to stay out of the way on a machine that's busy doing other things, like running a local AI model.
 
 ![A 2v2 battle](screenshots/rts-battle.gif)
 
+**[Watch the trailer (2:28)](https://github.com/BrianChase515/partial-annihilation/raw/main/media/partial-annihilation-trailer.mp4)**, a tour of the modes and features narrated by the game's maker.
+
 **[Play it in your browser](https://brianchase515.github.io/partial-annihilation/)**, or [download](#download) it for Windows, Mac, Linux and the Steam Deck.
+
+### What's new in 0.29
+- **A new look, still lightweight.** Every unit, building and hero has its own picture, drawn in code (no image files; about 26 MB of video memory for the whole set). New terrain: soft coastlines, sandy shores with foam, shimmering water, shaded hills and cliffs.
+- **The battlefield remembers.** Burnt-out wrecks (Commander Craft: corpses and blood), tread marks, smoke from damaged units, ship wakes and vapour trails - all purely visual, so nothing gets stuck on them.
+- **Weapons look like what they are:** arcing shells, missiles with smoke trails, flak, torpedoes, arrows, spears and magic bolts. Hero skills hit harder on screen, and build beams glow.
+- **The Commander's drop pod is now a recharge station**, drawing power from the planet through cables that light up while he's inside.
+- **Commander Arena:** fallen heroes are struck through on the scoreboard with their respawn timer; computer heroes grab healing relics when it pays. **Stop** holds a unit in place in the Arena and in Craft.
+- **Balance:** Second Wind's invulnerability is 4 seconds (was 6).
+- **Smoother big battles:** the stutters when large armies moved are gone (route-finding is shared and faster).
+- **The browser version works again**, with the new art.
+- A new high-score season starts with 0.29.
 
 **Three games in one:** **Annihilation**, the full Total Annihilation-style RTS; **Commander Arena**, a lane-battle mode where you control only your Commander; and **Commander Craft**, a Warcraft-style mode with workers, races and heroes.
 

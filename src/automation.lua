@@ -103,7 +103,10 @@ local function ser(t)
 end
 
 function A.load()
-  local ok, chunk = pcall(love.filesystem.load, A.FILE)
+  -- (check first: in the browser build, loading a missing file crashes the engine even
+  -- inside pcall - it can't catch the C++ error)
+  local ok, chunk = false, nil
+  if love.filesystem.getInfo(A.FILE) then ok, chunk = pcall(love.filesystem.load, A.FILE) end
   if ok and chunk then
     local ok2, t = pcall(chunk)
     if ok2 and type(t) == "table" then
@@ -563,6 +566,7 @@ function A.draw(game, fontFn)
     lg.print(J.desc, px + 80, ry + 26)
   end
   for _, b in ipairs(rects) do
+    repeat -- (a one-pass loop: `break` skips to the next item; the browser's Lua 5.1 has no goto)
     local hover = mx >= b.x and mx <= b.x + b.w and my >= b.y and my <= b.y + b.h
     local on = (b.kind == "toggle" and A.v[b.rule.key]) or (b.kind == "jobtoggle" and A.v[b.job])
     if b.kind == "handle" then
@@ -570,7 +574,7 @@ function A.draw(game, fontFn)
       lg.setColor(hover and 0.85 or 0.55, hover and 0.9 or 0.6, hover and 0.95 or 0.66)
       local hy = (A.drag and A.drag.job == b.job) and (my - JOB_H / 2 + 6) or b.y
       for k = 0, 2 do lg.rectangle("fill", b.x + 6, hy + 10 + k * 7, 18, 3, 1) end
-      goto continue
+      break
     end
     if on then lg.setColor(0.2, 0.5, 0.3) elseif hover then lg.setColor(0.25, 0.3, 0.38) else lg.setColor(0.15, 0.18, 0.23) end
     lg.rectangle("fill", b.x, b.y, b.w, b.h, 6)
@@ -581,7 +585,7 @@ function A.draw(game, fontFn)
     local label = (b.kind == "toggle" or b.kind == "jobtoggle") and (on and "On" or "Off") or (b.kind == "minus" and "-" or (b.kind == "plus" and "+"
       or (b.kind == "perunit" and "Per unit..." or "Done")))
     lg.printf(label, b.x, b.y + b.h / 2 - 9, b.w, "center")
-    ::continue::
+    until true
   end
 end
 

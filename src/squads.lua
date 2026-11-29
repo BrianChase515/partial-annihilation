@@ -1472,6 +1472,7 @@ function AI:update(dt)
   for i, sq in ipairs(mine) do if not look[sq] and sq.goal then taken[sq.goal] = true end end
   local plan = self:makePlan(mine)
   for _, sq in ipairs(mine) do
+    repeat -- (a one-pass loop: `break` skips to the next item; the browser's Lua 5.1 has no goto)
     local L = sq.leader
     if L and L.alive and look[sq] and not sq.broken then
       local frac = squadHp(sq)
@@ -1512,7 +1513,7 @@ function AI:update(dt)
           S.breakUnits(w, sq.members, foe and foe.x or L.x, foe and foe.y or L.y)
           Tel.note(w, "break", self.team, string.format("squad %d (%s) breaks at %d%% strength", sq.idx, sq.type, math.floor(frac * 100)))
           if w.onSquadBroken then w.onSquadBroken(w.ally[self.team], sq.members, false) end
-          goto nextsq
+          break
         end
       elseif frac < self.retreatAt and (hq and hq.alive) then
         sq.healing = true
@@ -1570,7 +1571,7 @@ function AI:update(dt)
       end
       self:useSkills(sq, foe, fd, fighting, frac, goal)
     end
-    ::nextsq::
+    until true
   end
 end
 

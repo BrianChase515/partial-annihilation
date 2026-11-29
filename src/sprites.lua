@@ -278,7 +278,15 @@ end
 ---------------------------------------------------------------------------
 -- baking
 
+-- (the browser build gets plain canvases: WebGL 1 can't render to multisampled or mipmapped
+-- ones, and an error there can't be caught - it would take the whole game down)
+local WEB = love.system.getOS() == "Web"
 local function newCanvas(px, mip)
+  if WEB then
+    local c = lg.newCanvas(px, px)
+    c:setFilter("linear", "linear")
+    return c
+  end
   if mip then
     local c = lg.newCanvas(px, px, { mipmaps = "auto" })
     c:setFilter("linear", "linear")
