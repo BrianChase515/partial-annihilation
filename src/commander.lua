@@ -46,7 +46,7 @@ C.upgrades = {
     apply = function(w, e) e.mods.dmgAura = true end },
   { key = "shield",    name = "Shield Generator",   desc = "Takes 40% less damage.",
     apply = function(w, e) e.mods.armor = (e.mods.armor or 1) * 0.6 end },
-  { key = "secondwind", name = "Second Wind",       desc = "Once: survives a killing blow at 1 HP and is invulnerable for 6 seconds.",
+  { key = "secondwind", name = "Second Wind",       desc = "Once: survives a killing blow at 1 HP and is invulnerable for 4 seconds.",
     apply = function(w, e) e.mods.secondWind = true end },
   { key = "recall",    name = "Emergency Recall",   desc = "Teleports home when below 25% health (every 2 minutes).",
     apply = function(w, e) e.mods.recall = true end },

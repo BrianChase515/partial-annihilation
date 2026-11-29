@@ -401,6 +401,29 @@ function AI:jungleThink(c, hpf, enemyC, danger)
   return false
 end
 
+-- a healing relic worth a detour (Treeline, Battlefield): hurt, it will be up by the time we
+-- get there, no enemy Commander is camping it, and it's either much closer than the trip home or
+-- right here while nothing is pressing us. Better players notice them more often
+function AI:relicToTake(c, hpf, danger, homeX, homeY)
+  local w = self.world
+  local j = w.arena and w.arena.jungle
+  if not j or not j.relics or hpf > 0.75 then return nil end
+  if self.rng:random() > 0.45 + 0.055 * self.level then return nil end
+  local t = w.time
+  local spd = math.max(30, c.def.speed or 60)
+  local homeD = U.dist(c.x, c.y, homeX, homeY)
+  local best, bd
+  for _, r in ipairs(j.relics) do
+    local d = U.dist(c.x, c.y, r.x, r.y)
+    if d < 1200 and t + d / spd >= r.readyAt then
+      local worth = (self.mode == "heal" and d < homeD * 0.7) or (d < 700 and not danger)
+      local foes = self:enemyCommandersNear(r.x, r.y, 550)
+      if worth and (foes == 0 or (not danger and hpf > 0.45)) and (not bd or d < bd) then best, bd = r, d end
+    end
+  end
+  return best
+end
+
 -- how far along our route our frontmost living tower stands (0..1)
 function AI:ownTowerFront()
   local w = self.world
@@ -545,6 +568,27 @@ function AI:update(dt)
 
   self:useSkills(c, enemyC, danger)
   self:trackEnemies()
+
+  -- healing relics: go and grab one when it pays (and carry on once it's taken)
+  if self.mode == "relic" then
+    local r = self.relicTarget
+    if r and r.readyAt <= w.time + 3 and hpf < 0.95 then
+      if #c.orders == 0 or c.orders[1].type ~= "move" or c.orders[1].x ~= r.x then
+        w:issue(c, { type = "move", x = r.x, y = r.y, arrive = 20 })
+      end
+      if not danger or hpf > 0.3 then return end
+    end
+    self.relicTarget = nil
+    self.mode = hpf < 0.6 and "heal" or "lane"
+  end
+  local relic = self:relicToTake(c, hpf, danger, homeX, homeY)
+  if relic then
+    self.relicTarget = relic
+    self.mode = "relic"
+    w:issue(c, { type = "move", x = relic.x, y = relic.y, arrive = 20 })
+    self:note("relic", string.format("goes for a healing relic at %d%%", math.floor(hpf * 100)))
+    return
+  end
 
   -- go home to heal
   if self.mode == "heal" then

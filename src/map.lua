@@ -1141,68 +1141,165 @@ function M:nearestTile(tx, ty, pred, maxR)
   return nil
 end
 
--- Pre-render the terrain to a small image (8 px per tile), drawn scaled up
-function M:buildImages()
-  local P = 8
+-- Pre-render the terrain once per map into an image (12-16 px per tile, 8 in the browser), drawn
+-- scaled up. Terrain types blend softly at the edges (with a little noise, so coasts and cliff
+-- lines look natural, but never so much that you can't tell where a unit can go): grass with
+-- lighter and drier patches, hills shaded by the light from the top left, cliffs darkening the
+-- ground at their feet, sandy shores with foam, and water that deepens away from the coast.
+-- Water is marked in the alpha channel so render.lua can make it shimmer (a tiny shader).
+local function smooth(a, b, x)
+  local t = (x - a) / (b - a)
+  if t < 0 then return 0 elseif t > 1 then return 1 end
+  return t * t * (3 - 2 * t)
+end
+local function lerp(a, b, t) return a + (b - a) * t end
+
+-- per tile: how much of it is water / cliff / hill / river ford, and its light and height
+-- (shared by the graphics-card painter and the fallback below)
+function M:terrainTiles()
   local w, h = self.w, self.h
-  local id = love.image.newImageData(w * P, h * P)
-  local rng = love.math.newRandomGenerator(self.seed + 7)
+  local terrain, height, river = self.terrain, self.height, self.river
+  local wl = self.waterLevel
+  local W_, R_, H_, V_, HT, SH, LK, DP = {}, {}, {}, {}, {}, {}, {}, {}
+  local function hAt(tx, ty)
+    tx = math.max(0, math.min(w - 1, tx)); ty = math.max(0, math.min(h - 1, ty))
+    local i = ty * w + tx
+    local t = terrain[i]
+    local hv = height[i] or 0
+    if t == M.ROCK then hv = hv + 0.35 elseif t == M.HILL then hv = hv + 0.15 end
+    return hv
+  end
   for ty = 0, h - 1 do
     for tx = 0, w - 1 do
       local i = ty * w + tx
-      local t = self.terrain[i]
-      local hv = self.height[i]
-      local r, g, b
-      if t == M.WATER then
-        local depth = U.clamp((self.waterLevel - hv) * 6, 0, 1)
-        r, g, b = 0.10 - depth * 0.05, 0.28 - depth * 0.12, 0.48 - depth * 0.12
-      elseif t == M.LAND and self.river and self.river[i] then
-        -- Arena river: shallow ford, walkable
-        r, g, b = 0.22, 0.40, 0.46
-      elseif t == M.LAND or t == 4 then
-        -- (4 = a Commander Craft tree: grass underneath, the tree is drawn on top)
-        local k = U.clamp((hv - self.waterLevel) * 3, 0, 1)
-        r, g, b = 0.30 + k * 0.06, 0.42 + k * 0.03, 0.24 + k * 0.02
-      elseif t == M.HILL then
-        r, g, b = 0.44, 0.42, 0.30
-      else
-        r, g, b = 0.36, 0.34, 0.33
-      end
-      for py = 0, P - 1 do
-        for px = 0, P - 1 do
-          local j = (rng:random() - 0.5) * 0.04
-          id:setPixel(tx * P + px, ty * P + py, r + j, g + j, b + j, 1)
-        end
-      end
-      -- shoreline highlight
-      if t ~= M.WATER then
-        for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
-          if self:terrainAt(tx + d[1], ty + d[2]) == M.WATER then
-            for k = 0, P - 1 do
-              local px = d[1] == 1 and P - 1 or (d[1] == -1 and 0 or k)
-              local py = d[2] == 1 and P - 1 or (d[2] == -1 and 0 or k)
-              id:setPixel(tx * P + px, ty * P + py, 0.62, 0.58, 0.40, 1)
-            end
-          end
-        end
-      end
-      if t == M.ROCK then
-        for _ = 1, 6 do
-          local px, py = rng:random(0, P - 1), rng:random(0, P - 1)
-          id:setPixel(tx * P + px, ty * P + py, 0.22, 0.21, 0.21, 1)
-        end
-      end
+      local t = terrain[i]
+      local hv = height[i] or 0
+      W_[i] = t == M.WATER and 1 or 0
+      R_[i] = t == M.ROCK and 1 or 0
+      H_[i] = t == M.HILL and 1 or 0
+      V_[i] = (t == M.LAND and river and river[i]) and 1 or 0
+      HT[i] = hv
+      local g = (hAt(tx - 1, ty) - hAt(tx + 1, ty)) + (hAt(tx, ty - 1) - hAt(tx, ty + 1))
+      SH[i] = math.max(0.78, math.min(1.2, 1 + g * 0.9))
+      LK[i] = wl > -0.5 and math.max(0, math.min(1, (hv - wl) * 3)) or 0.5 -- (higher ground is a touch lighter)
+      DP[i] = math.max(0, math.min(1, (wl - hv) * 6))                     -- (water depth)
     end
   end
-  self.image = love.graphics.newImage(id)
-  self.image:setFilter("linear", "nearest")
+  return { W = W_, R = R_, H = H_, V = V_, HT = HT, SH = SH, LK = LK, DP = DP }
+end
+
+-- the same painting as the CPU version below, done by the graphics card in one pass (milliseconds
+-- instead of seconds). Returns the finished ImageData, or nil if this machine can't.
+local TERRAIN_SHADER = [[
+  extern Image info;      // r = light, g = higher ground, b = water depth
+  extern vec2 tiles;
+  extern vec2 seed;
+  extern number px;       // image pixels per tile
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float vnoise(vec2 p) {
+    vec2 i = floor(p); vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+  }
+  float fbm(vec2 p) { return vnoise(p) * 0.6 + vnoise(p * 2.03 + 17.0) * 0.3 + vnoise(p * 4.1 + 31.0) * 0.1; }
+  vec4 effect(vec4 color, Image kinds, vec2 tc, vec2 sc) {
+    vec4 k = Texel(kinds, tc);   // r water, g cliff, b hill, a ford (blended between tile centres)
+    vec4 inf = Texel(info, tc);
+    vec2 wp = tc * tiles;        // position in tiles
+    float n1 = fbm(wp * 0.11 + seed);
+    float n2 = fbm(wp * 0.6 + seed.yx);
+    float grain = hash(floor(wp * px)) - 0.5;
+    float edge = (n2 - 0.5) * 0.34;
+    vec3 c = mix(vec3(0.29, 0.42, 0.22), vec3(0.39, 0.47, 0.24), n1);
+    float dirt = smoothstep(0.58, 0.86, n1 * 0.65 + n2 * 0.45);
+    c = mix(c, vec3(0.46, 0.39, 0.26), dirt * 0.55);
+    c += vec3(0.05, 0.02, 0.0) * inf.g;
+    c = mix(c, vec3(0.48, 0.45, 0.31), smoothstep(0.35, 0.65, k.b + edge * 0.6));
+    float ao = 1.0 - 0.28 * smoothstep(0.1, 0.5, k.g);
+    float rk = smoothstep(0.44, 0.56, k.g + edge);
+    float crack = abs(n2 - 0.5) < 0.02 ? 0.7 : 1.0;
+    c = mix(c, vec3(0.40, 0.38, 0.37) * (0.9 + n1 * 0.2) * crack, rk);
+    ao = mix(ao, 1.0, rk);
+    float fk = smoothstep(0.4, 0.6, k.a + edge * 0.5);
+    c = mix(c, vec3(0.24, 0.43, 0.48), fk);
+    c *= (0.7 + inf.r * 0.6) * ao;
+    float a = 1.0;
+    float wv = k.r + edge;
+    if (wv > 0.4) {
+      c = mix(c, vec3(0.68, 0.62, 0.43), smoothstep(0.4, 0.5, wv));
+      float wk = smoothstep(0.52, 0.58, wv);
+      float depth = max(inf.b * 0.7, smoothstep(0.6, 1.1, wv));
+      vec3 wc = mix(vec3(0.17, 0.38, 0.52), vec3(0.06, 0.17, 0.35), depth);
+      float foam = (1.0 - smoothstep(0.56, 0.66, wv)) * 0.55;
+      wc = mix(wc, vec3(0.86, 0.92, 0.95), foam);
+      c = mix(c, wc, wk);
+      a = 1.0 - 0.4 * wk;
+    } else if (fk > 0.5) { a = 0.8; }
+    c += grain * 0.035;
+    return vec4(c, a);
+  }
+]]
+
+function M:terrainGPU(P, tiles)
+  local w, h = self.w, self.h
+  local lg = love.graphics
+  local ok, res = pcall(function()
+    local kd, inf = love.image.newImageData(w, h), love.image.newImageData(w, h)
+    for ty = 0, h - 1 do
+      for tx = 0, w - 1 do
+        local i = ty * w + tx
+        kd:setPixel(tx, ty, tiles.W[i], tiles.R[i], tiles.H[i], tiles.V[i])
+        inf:setPixel(tx, ty, (tiles.SH[i] - 0.7) / 0.6, tiles.LK[i], tiles.DP[i], 1)
+      end
+    end
+    local kImg, iImg = lg.newImage(kd), lg.newImage(inf)
+    kImg:setFilter("linear", "linear"); iImg:setFilter("linear", "linear")
+    kImg:setWrap("clamp", "clamp"); iImg:setWrap("clamp", "clamp")
+    local sh = lg.newShader(TERRAIN_SHADER)
+    sh:send("info", iImg)
+    sh:send("tiles", { w, h })
+    sh:send("seed", { (self.seed % 997) * 0.137, (self.seed % 991) * 0.211 })
+    sh:send("px", P)
+    local cv = lg.newCanvas(w * P, h * P)
+    lg.push("all")
+    lg.setCanvas(cv)
+    lg.clear(0, 0, 0, 0)
+    lg.origin()
+    lg.setShader(sh)
+    lg.setBlendMode("replace", "premultiplied")
+    lg.setColor(1, 1, 1, 1)
+    lg.draw(kImg, 0, 0, 0, P, P)
+    lg.pop()
+    local data = cv:newImageData()
+    cv:release(); kImg:release(); iImg:release(); sh:release()
+    return data
+  end)
+  if ok then return res end
+  print("terrain: painting on the CPU instead (" .. tostring(res) .. ")")
+end
+
+function M:buildImages()
+  local w, h = self.w, self.h
+  local web = love.system.getOS() == "Web"
+  local tiles = self:terrainTiles()
+  local P = web and 8 or math.max(8, math.min(16, math.floor(2048 / math.max(w, h))))
+  local id = self:terrainGPU(P, tiles)
+  if not id then
+    P = 8
+    id = self:terrainCPU(P, tiles)
+  end
+  local ok, img = pcall(love.graphics.newImage, id, { mipmaps = true })
+  if not ok then img = love.graphics.newImage(id) end
+  self.image = img
+  self.image:setFilter("linear", "linear")
+  pcall(function() self.image:setMipmapFilter("linear") end)
   self.imagePx = P
 
   -- minimap image: 1 px per tile
   local mm = love.image.newImageData(w, h)
   for ty = 0, h - 1 do
     for tx = 0, w - 1 do
-      local r, g, b = id:getPixel(tx * P + 4, ty * P + 4)
+      local r, g, b = id:getPixel(tx * P + math.floor(P / 2), ty * P + math.floor(P / 2))
       if self.terrain[ty * w + tx] == 4 then r, g, b = 0.12, 0.27, 0.12 end
       mm:setPixel(tx, ty, r, g, b, 1)
     end
@@ -1210,6 +1307,118 @@ function M:buildImages()
   self.mmData = mm
   self.minimap = love.graphics.newImage(mm)
   self.minimap:setFilter("linear", "linear")
+end
+
+-- the fallback painter, pixel by pixel on the CPU (slower; used if the graphics card can't)
+function M:terrainCPU(P, tiles)
+  local w, h = self.w, self.h
+  local web = love.system.getOS() == "Web"
+  local id = love.image.newImageData(w * P, h * P)
+  local terrain, height, river = self.terrain, self.height, self.river
+  local wl = self.waterLevel
+  local noise = love.math.noise
+  local seedX, seedY = (self.seed % 997) * 1.37, (self.seed % 991) * 2.11
+  local W_, R_, H_, V_, HT, SH = tiles.W, tiles.R, tiles.H, tiles.V, tiles.HT, tiles.SH
+  local GR1, GR2, DIRT = { 0.29, 0.42, 0.22 }, { 0.39, 0.47, 0.24 }, { 0.46, 0.39, 0.26 }
+  local HILL, ROCK, SAND = { 0.48, 0.45, 0.31 }, { 0.40, 0.38, 0.37 }, { 0.68, 0.62, 0.43 }
+  local SHALLOW, DEEP, FORD = { 0.17, 0.38, 0.52 }, { 0.06, 0.17, 0.35 }, { 0.24, 0.43, 0.48 }
+  local floor, sin = math.floor, math.sin
+  local inv = 1 / P
+  -- noise once per 2x2 pixels (plenty for patches this size, and 4x cheaper)
+  local NW = floor(w * P / 2) + 1
+  local N1, N2 = {}, {}
+  for by = 0, floor(h * P / 2) do
+    for bx = 0, NW - 1 do
+      local wx, wy = bx * 2 * inv, by * 2 * inv
+      N1[by * NW + bx] = noise(wx * 0.07 + seedX, wy * 0.07 + seedY)
+      N2[by * NW + bx] = noise(wx * 0.45 + seedY, wy * 0.45 + seedX)
+    end
+  end
+  -- desktop: write the pixels straight into the image's memory (the browser build sets them one by one)
+  local ptr
+  if not web and id.getFFIPointer and id:getFormat() == "rgba8" then
+    local okf, ffi = pcall(require, "ffi")
+    if okf then ptr = ffi.cast("uint8_t*", id:getFFIPointer()) end
+  end
+  local IW = w * P
+  local function c8(x) x = x * 255 + 0.5; if x < 0 then return 0 elseif x > 255 then return 255 end return floor(x) end
+  for py = 0, h * P - 1 do
+    local v = (py + 0.5) * inv - 0.5
+    local ty0 = floor(v)
+    local fy = v - ty0
+    local ya, yb = math.max(0, ty0), math.min(h - 1, ty0 + 1)
+    for px = 0, w * P - 1 do
+      local u = (px + 0.5) * inv - 0.5
+      local tx0 = floor(u)
+      local fx = u - tx0
+      local xa, xb = math.max(0, tx0), math.min(w - 1, tx0 + 1)
+      local i00, i10, i01, i11 = ya * w + xa, ya * w + xb, yb * w + xa, yb * w + xb
+      local w00, w10, w01, w11 = (1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy
+      local water = W_[i00] * w00 + W_[i10] * w10 + W_[i01] * w01 + W_[i11] * w11
+      local rock = R_[i00] * w00 + R_[i10] * w10 + R_[i01] * w01 + R_[i11] * w11
+      local hill = H_[i00] * w00 + H_[i10] * w10 + H_[i01] * w01 + H_[i11] * w11
+      local ford = V_[i00] * w00 + V_[i10] * w10 + V_[i01] * w01 + V_[i11] * w11
+      local hv = HT[i00] * w00 + HT[i10] * w10 + HT[i01] * w01 + HT[i11] * w11
+      local shade = SH[i00] * w00 + SH[i10] * w10 + SH[i01] * w01 + SH[i11] * w11
+      -- noise: big soft patches, and a ragged edge for coasts and cliffs
+      local ni = floor(py / 2) * NW + floor(px / 2)
+      local n1, n2 = N1[ni], N2[ni]
+      local grain = (sin(px * 12.9898 + py * 78.233) * 43758.5453) % 1 - 0.5
+      local edge = (n2 - 0.5) * 0.28
+      -- land: grass, lighter/drier patches, dirt, hills
+      local r = lerp(GR1[1], GR2[1], n1)
+      local g = lerp(GR1[2], GR2[2], n1)
+      local b = lerp(GR1[3], GR2[3], n1)
+      local dirt = smooth(0.58, 0.86, n1 * 0.65 + n2 * 0.45)
+      r, g, b = lerp(r, DIRT[1], dirt * 0.55), lerp(g, DIRT[2], dirt * 0.55), lerp(b, DIRT[3], dirt * 0.55)
+      local k = wl > -0.5 and math.max(0, math.min(1, (hv - wl) * 3)) or 0.5
+      r, g = r + k * 0.05, g + k * 0.02
+      local hk = smooth(0.35, 0.65, hill + edge * 0.6)
+      r, g, b = lerp(r, HILL[1], hk), lerp(g, HILL[2], hk), lerp(b, HILL[3], hk)
+      -- the ground darkens at the foot of cliffs
+      local ao = 1 - 0.28 * smooth(0.1, 0.5, rock)
+      -- cliffs (impassable): grey stone with cracks
+      local rk = smooth(0.44, 0.56, rock + edge)
+      if rk > 0 then
+        local crack = math.abs(n2 - 0.5) < 0.025 and 0.7 or 1
+        local rs = (0.9 + n1 * 0.2) * crack
+        r, g, b = lerp(r, ROCK[1] * rs, rk), lerp(g, ROCK[2] * rs, rk), lerp(b, ROCK[3] * rs, rk)
+        ao = lerp(ao, 1, rk)
+      end
+      -- Arena river fords: shallow, walkable water
+      local fk = smooth(0.4, 0.6, ford + edge * 0.5)
+      if fk > 0 then r, g, b = lerp(r, FORD[1], fk), lerp(g, FORD[2], fk), lerp(b, FORD[3], fk) end
+      shade = shade * ao
+      r, g, b = r * shade, g * shade, b * shade
+      -- coast: sand, then foam, then water deepening away from the shore
+      local a = 1
+      local wv = water + edge
+      if wv > 0.4 then
+        local sand = smooth(0.4, 0.5, wv)
+        r, g, b = lerp(r, SAND[1], sand), lerp(g, SAND[2], sand), lerp(b, SAND[3], sand)
+        local wk = smooth(0.52, 0.58, wv)
+        if wk > 0 then
+          local depth = math.max(0, math.min(1, (wl - hv) * 6))
+          depth = math.max(depth * 0.7, smooth(0.6, 1.1, wv)) -- (deeper away from the coast)
+          local cr, cg, cb = lerp(SHALLOW[1], DEEP[1], depth), lerp(SHALLOW[2], DEEP[2], depth), lerp(SHALLOW[3], DEEP[3], depth)
+          local foam = (1 - smooth(0.56, 0.66, wv)) * 0.55
+          cr, cg, cb = lerp(cr, 0.86, foam), lerp(cg, 0.92, foam), lerp(cb, 0.95, foam)
+          r, g, b = lerp(r, cr, wk), lerp(g, cg, wk), lerp(b, cb, wk)
+          a = 1 - 0.4 * wk -- (marks water for the shimmer)
+        end
+      elseif fk > 0.5 then
+        a = 0.8
+      end
+      local j = grain * 0.035
+      if ptr then
+        local o = (py * IW + px) * 4
+        ptr[o], ptr[o + 1], ptr[o + 2], ptr[o + 3] = c8(r + j), c8(g + j), c8(b + j), c8(a)
+      else
+        id:setPixel(px, py, r + j, g + j, b + j, a)
+      end
+    end
+  end
+  return id
 end
 
 -- the Power Core node: a 2x2 patch of open land as near the middle as possible (clear of deposits)

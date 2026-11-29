@@ -367,19 +367,22 @@ end
 
 function S.has(e) return DEFS[keyOf(e)] ~= nil end
 
-local function drawPart(p, x, y, a, s, half, tr, tg, tb, alpha)
+local function drawPart(p, x, y, a, s, half, tr, tg, tb, alpha, shade)
   if p.color then
-    lg.setColor(alpha, alpha, alpha, alpha)
+    local v = alpha * shade
+    lg.setColor(v, v, v * 0.95, alpha)
     lg.draw(p.color, x, y, a, s, s, half, half)
   end
   if p.team then
-    lg.setColor(tr * alpha, tg * alpha, tb * alpha, alpha)
+    local v = alpha * shade
+    lg.setColor(tr * v, tg * v, tb * v, alpha)
     lg.draw(p.team, x, y, a, s, s, half, half)
   end
 end
 
--- draw e's picture in team colour (tr, tg, tb); false when it has none (or pictures are off)
-function S.draw(e, tr, tg, tb, alpha)
+-- draw e's picture in team colour (tr, tg, tb); false when it has none (or pictures are off).
+-- shade < 1 darkens it (wrecks are charred, corpses dimmed); noShadow skips the drop shadow
+function S.draw(e, tr, tg, tb, alpha, shade, noShadow)
   if not S.on() then return false end
   local key = keyOf(e)
   if not DEFS[key] then return false end
@@ -394,19 +397,49 @@ function S.draw(e, tr, tg, tb, alpha)
   if def.building then a, ta = 0, e.angle or 0
   else a = e.angle or 0; ta = e.turret or a end
   alpha = alpha or 1
-  if d.domain == "sub" then alpha = alpha * 0.6 end
+  shade = shade or 1
+  if d.domain == "sub" and not noShadow then alpha = alpha * 0.6 end
   lg.push("all")
   lg.setBlendMode("alpha", "premultiplied")
   -- shadow (the sun is up and to the left, like the classic shapes; aircraft fly high)
   local ss = world / (def.px / 2)
   local sx, sy = 3, 4
   if d.domain == "air" then sx, sy = 8, 14 end
-  if d.domain ~= "sub" then
+  if d.domain ~= "sub" and not noShadow then
     lg.setColor(0, 0, 0, 0.3 * alpha)
     lg.draw(sp.shadow, e.x + sx, e.y + sy, a, ss, ss, def.px / 4, def.px / 4)
   end
-  drawPart(sp.body, e.x, e.y, a, s, half, tr, tg, tb, alpha)
-  if sp.turret then drawPart(sp.turret, e.x, e.y, ta, s, half, tr, tg, tb, alpha) end
+  drawPart(sp.body, e.x, e.y, a, s, half, tr, tg, tb, alpha, shade)
+  if sp.turret then drawPart(sp.turret, e.x, e.y, ta, s, half, tr, tg, tb, alpha, shade) end
+  lg.pop()
+  return true
+end
+
+-- a hero's portrait for the UI: the picture facing up on a dark round medallion with a team-
+-- coloured rim (team 0 = fallen: greyed out). false if there's no picture for key.
+function S.portrait(key, x, y, size, team)
+  local def = DEFS[key]
+  if not def or def.building then return false end
+  local sp = get(key)
+  if not sp then return false end
+  local tc = require("src.defs").teamColor[team or 1] or { 0.6, 0.6, 0.6 }
+  local dead = team == 0
+  local tr, tg, tb = tc[1], tc[2], tc[3]
+  if dead then tr, tg, tb = 0.55, 0.55, 0.58 end
+  local r = size / 2
+  lg.push("all")
+  lg.setColor(0.05, 0.06, 0.08, 0.95); lg.circle("fill", x, y, r)
+  lg.setColor(tr * 0.35, tg * 0.35, tb * 0.35, 0.9); lg.circle("fill", x, y, r * 0.86)
+  -- the hero, a little larger than life so the medallion is all hero
+  local s, half = (size * 1.25) / def.px, def.px / 2
+  lg.setStencilTest()
+  lg.setBlendMode("alpha", "premultiplied")
+  local shade = dead and 0.5 or 1
+  drawPart(sp.body, x, y + r * 0.08, -math.pi / 2, s, half, tr, tg, tb, 1, shade)
+  if sp.turret then drawPart(sp.turret, x, y + r * 0.08, -math.pi / 2, s, half, tr, tg, tb, 1, shade) end
+  lg.setBlendMode("alpha")
+  lg.setLineWidth(math.max(1.5, size * 0.06))
+  lg.setColor(dead and 0.4 or 0.96, dead and 0.4 or 0.78, dead and 0.4 or 0.3, 0.95); lg.circle("line", x, y, r - 1)
   lg.pop()
   return true
 end

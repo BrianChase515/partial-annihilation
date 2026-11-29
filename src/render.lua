@@ -13,8 +13,12 @@ local function font(size)
 end
 R.font = font
 
+local DECOR = require("src.decor")
+
 function R.init(world)
   R.world = world
+  DECOR.init(world)
+  world.onDeathFx, world.onHitFx = DECOR.died, DECOR.hit
   local map = world.map
   map:buildImages()
   R.fogData = love.image.newImageData(map.w, map.h)
@@ -561,6 +565,59 @@ function R.drawHealth(e, show)
   end
 end
 
+-- a tiny shader: slow light ripples over the water, everything else drawn as is
+local waterShader
+function R.waterShader()
+  if waterShader == nil then
+    local ok, sh = pcall(love.graphics.newShader, [[
+      extern number time;
+      extern vec2 tiles;
+      vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
+        vec4 c = Texel(tex, tc);
+        if (c.a < 0.95) {
+          vec2 p = tc * tiles;
+          float wv = sin(p.x * 1.3 + time * 0.8 + sin(p.y * 0.9 + time * 0.5) * 2.0) * sin(p.y * 1.7 - time * 0.6 + p.x * 0.4);
+          float glint = smoothstep(0.72, 1.0, wv) * 0.16 * (1.0 - c.a) / 0.4;
+          c.rgb += vec3(glint * 0.85, glint, glint);
+        }
+        return vec4(c.rgb, 1.0) * color;
+      }
+    ]])
+    waterShader = ok and sh or false
+  end
+  return waterShader or nil
+end
+
+-- (Annihilation) the recharge station's glass canopy and light column, over the Commander while
+-- he's inside: the brighter, the more he has left to recharge
+function R.drawPodTops(world)
+  if not world.dropPods or world.time < (require("src.world").POD_LAND or 0) then return end
+  local lg = love.graphics
+  local tt = love.timer.getTime()
+  for t, p in pairs(world.dropPods) do
+    local c = world.teams[t] and world.teams[t].commander
+    local gk = p.glow or 0
+    if p.seen and c and c.alive and c.key == "commander" and U.dist2(c.x, c.y, p.x, p.y) < 42 * 42 then
+      local need = 1 - c.hp / c.maxhp
+      lg.push("all")
+      lg.setBlendMode("add")
+      local col = 0.25 + 0.75 * gk
+      for i = 0, 3 do
+        local k = (tt * 0.6 + i / 4) % 1
+        lg.setColor(0.4, 0.9, 1, (0.35 - k * 0.35) * col)
+        lg.setLineWidth(2.5)
+        lg.circle("line", p.x, p.y - k * 70, 20 - k * 8)
+      end
+      lg.setColor(0.4, 0.9, 1, (0.08 + 0.18 * need) * col); lg.rectangle("fill", p.x - 12, p.y - 90, 24, 90)
+      lg.setBlendMode("alpha")
+      lg.setColor(0.55, 0.9, 1, 0.22); lg.circle("fill", p.x, p.y, 23)
+      lg.setColor(1, 1, 1, 0.35); lg.ellipse("fill", p.x - 8, p.y - 9, 7, 4)
+      lg.setColor(0.7, 0.95, 1, 0.6 + 0.3 * gk); lg.setLineWidth(2); lg.circle("line", p.x, p.y, 23)
+      lg.pop()
+    end
+  end
+end
+
 function R.drawWorld(cam, game)
   local world = R.world
   local map = world.map
@@ -575,7 +632,15 @@ function R.drawWorld(cam, game)
     lg.setColor(0.55 + r1 * 0.6, 0.55 + g1 * 0.6, 0.55 + b1 * 0.6)
   end
   local s = T / map.imagePx
+  -- water shimmers: the terrain image marks water in its alpha channel (map.lua)
+  local sh = R.waterShader()
+  if sh then
+    sh:send("time", love.timer.getTime())
+    sh:send("tiles", { map.w, map.h })
+    lg.setShader(sh)
+  end
   lg.draw(map.image, 0, 0, 0, s, s)
+  if sh then lg.setShader() end
   -- visible bounds in world coords
   local x0, y0, x1, y1 = cam.wx0, cam.wy0, cam.wx1, cam.wy1
   if groovy() then
@@ -660,32 +725,73 @@ function R.drawWorld(cam, game)
           lg.setColor(cr, cg, cb)
           lg.rectangle("fill", p.x - 11, py - 3, 22, 6)
         else
-          -- the wreck: a scorched crater and the opened pod, glowing while he recharges
-          lg.setColor(0.08, 0.07, 0.06, 0.55)
-          lg.circle("fill", p.x, p.y, 40)
-          lg.setColor(0.12, 0.1, 0.08, 0.5)
-          lg.circle("fill", p.x, p.y, 26)
+          -- his recharge station: a tube sunk into a pit, with heavy cables buried in trenches
+          -- running out into the ground, drawing power from the planet. They light up, pulses
+          -- running in along them, while he's inside recharging (the canopy is drawn over him
+          -- later: R.drawPodTops)
           local c = world.teams[t] and world.teams[t].commander
-          local healing = c and c.alive and c.key == "commander" and c.atBase and c.hp < c.maxhp - 0.5
-          if healing then
-            local pulse = 0.5 + 0.5 * math.sin(love.timer.getTime() * 4)
-            lg.setColor(0.4, 1, 0.6, 0.25 + 0.3 * pulse)
-            lg.setLineWidth(3)
-            lg.circle("line", p.x, p.y, 30 + 6 * pulse)
+          local inside = c and c.alive and c.key == "commander" and U.dist2(c.x, c.y, p.x, p.y) < 42 * 42
+          local charging = inside and c.hp < c.maxhp - 0.5
+          local glow = charging and 1 or (inside and 0.45 or 0.12)
+          p.glow = (p.glow or 0) + (glow - (p.glow or 0)) * 0.08 -- (eases up and down)
+          local gk = p.glow
+          local tt = love.timer.getTime()
+          -- the pit
+          lg.setColor(0.07, 0.06, 0.05, 0.6); lg.circle("fill", p.x, p.y, 44)
+          lg.setColor(0.16, 0.14, 0.12, 0.7); lg.circle("fill", p.x, p.y, 32)
+          for i = 0, 11 do
+            local a = i * math.pi / 6 + 0.2
+            lg.setColor(0.32, 0.3, 0.27, 0.9)
+            lg.circle("fill", p.x + math.cos(a) * 40, p.y + math.sin(a) * 40, 4 + (i % 3))
           end
-          lg.setColor(0.22, 0.24, 0.27)
-          lg.ellipse("fill", p.x, p.y, 13, 19)
-          lg.setColor(0.36, 0.38, 0.42)
-          lg.ellipse("fill", p.x - 2, p.y - 3, 9, 13)
-          lg.setColor(0.05, 0.05, 0.06)
-          lg.ellipse("fill", p.x + 3, p.y - 4, 5, 8) -- the open hatch
-          lg.setColor(cr, cg, cb, 0.9)
-          lg.rectangle("fill", p.x - 12, p.y + 4, 24, 4)
-          -- three fins
-          lg.setColor(0.18, 0.19, 0.22)
-          lg.polygon("fill", p.x - 13, p.y + 10, p.x - 22, p.y + 22, p.x - 8, p.y + 16)
-          lg.polygon("fill", p.x + 13, p.y + 10, p.x + 22, p.y + 22, p.x + 8, p.y + 16)
-          lg.polygon("fill", p.x - 3, p.y + 18, p.x, p.y + 28, p.x + 3, p.y + 18)
+          -- cables in their trenches, out to the anchor stakes
+          for i = 0, 5 do
+            local a = i * math.pi / 3 + 0.5
+            local bend = (i % 2 == 0) and 0.18 or -0.18
+            local pts = {}
+            for k = 0, 6 do
+              local f = k / 6
+              local r = 24 + f * 100
+              local aa = a + math.sin(f * math.pi) * bend
+              pts[#pts + 1] = p.x + math.cos(aa) * r
+              pts[#pts + 1] = p.y + math.sin(aa) * r
+            end
+            lg.setColor(0.09, 0.08, 0.07, 0.7); lg.setLineWidth(9); lg.line(pts)
+            lg.setColor(0.2, 0.21, 0.24); lg.setLineWidth(4.5); lg.line(pts)
+            lg.setColor(0.35 + 0.5 * gk, 0.85, 1, 0.15 + 0.6 * gk); lg.setLineWidth(1.8); lg.line(pts)
+            -- energy pulses running in toward the tube
+            if gk > 0.2 then
+              for q = 0, 1 do
+                local f = 1 - ((tt * 0.9 + q * 0.5 + i * 0.13) % 1)
+                local r = 24 + f * 100
+                local aa = a + math.sin(f * math.pi) * bend
+                lg.setColor(0.6, 0.95, 1, gk * (0.4 + 0.6 * (1 - f)))
+                lg.circle("fill", p.x + math.cos(aa) * r, p.y + math.sin(aa) * r, 3)
+              end
+            end
+            -- the stake
+            local sx, sy = pts[#pts - 1], pts[#pts]
+            lg.setColor(0.24, 0.25, 0.28); lg.circle("fill", sx, sy, 5.5)
+            lg.setColor(0.4 + 0.5 * gk, 0.85, 1, 0.3 + 0.6 * gk); lg.circle("fill", sx, sy, 2.5)
+          end
+          -- the tube: an armoured collar with a team-coloured band, the chamber inside
+          lg.setColor(0.2, 0.21, 0.24); lg.circle("fill", p.x, p.y, 26)
+          lg.setColor(cr * 0.8, cg * 0.8, cb * 0.8); lg.setLineWidth(4); lg.circle("line", p.x, p.y, 22)
+          lg.setColor(0.05, 0.05, 0.07); lg.setLineWidth(2); lg.circle("line", p.x, p.y, 26)
+          for i = 0, 3 do
+            local a = i * math.pi / 2 + math.pi / 4
+            lg.setColor(0.36, 0.38, 0.42); lg.circle("fill", p.x + math.cos(a) * 24, p.y + math.sin(a) * 24, 3)
+          end
+          lg.setColor(0.04, 0.05, 0.07); lg.circle("fill", p.x, p.y, 17)
+          lg.setBlendMode("add")
+          lg.setColor(0.3, 0.8, 1, 0.12 + 0.5 * gk); lg.circle("fill", p.x, p.y, 15)
+          lg.setColor(0.6, 0.95, 1, 0.1 + 0.4 * gk); lg.circle("fill", p.x, p.y, 8)
+          lg.setBlendMode("alpha")
+          if not inside then
+            -- the open hatch, swung aside
+            lg.setColor(0.28, 0.3, 0.33); lg.ellipse("fill", p.x + 22, p.y - 18, 13, 7)
+            lg.setColor(0.05, 0.05, 0.06); lg.setLineWidth(1.5); lg.ellipse("line", p.x + 22, p.y - 18, 13, 7)
+          end
         end
       end
     end
@@ -716,6 +822,9 @@ function R.drawWorld(cam, game)
     return a.id < b.id
   end)
 
+  -- wrecks, corpses, blood, tracks (decor.lua: on the ground, under the units)
+  DECOR.update(world, list)
+  DECOR.drawGround(world, x0, y0, x1, y1)
   -- selection circles under units
   for _, e in ipairs(list) do
     if sel[e] then
@@ -733,17 +842,55 @@ function R.drawWorld(cam, game)
   if world.craft then require("src.craft_ui").drawWorld(world, x0, y0, x1, y1, list) end
   for _, e in ipairs(list) do R.drawEntity(e, cam, sel[e]) end
 
-  -- nano build beams
+  -- build beams: a glowing nano-lathe beam from the builder's emitter to a spot that sweeps over
+  -- what it's building, pulses running along it and sparks where it lands. (Commander Craft's
+  -- workers build by hand: chips and sparks fly instead.)
+  local now = love.timer.getTime()
   for _, e in ipairs(list) do
-    if e.nanoTarget and e.nanoTarget.alive then
-      local t = e.nanoTarget
+    local t = e.nanoTarget
+    if t and t.alive and e ~= t then
       local cr, cg, cb = teamColor(e.team)
-      lg.setColor(cr, cg + 0.2, cb, 0.55)
-      lg.setLineWidth(2)
-      local wob = math.sin(world.time * 20 + e.id) * 6
-      if e ~= t then lg.line(e.x, e.y, t.x + wob, t.y - wob) end
+      local nr, ng, nb = 0.35 + cr * 0.3, 1.0, 0.55 + cb * 0.3
+      local ext = t.def.building and t.def.w * D.TILE * 0.32 or (t.def.radius or 10) * 0.6
+      local ph = now * 2.3 + e.id
+      local tx, ty = t.x + math.sin(ph) * ext, t.y + math.cos(ph * 1.3) * ext
+      local ea = e.angle or math.atan2(ty - e.y, tx - e.x)
+      local ex, ey = e.x + math.cos(ea) * e.def.radius * 0.6, e.y + math.sin(ea) * e.def.radius * 0.6
+      lg.push("all")
+      if world.craft then
+        for i = 0, 3 do
+          local k = ((now * 2.5 + i * 0.25 + e.id * 0.1) % 1)
+          local mx, my = ex + (tx - ex) * 0.5, ey + (ty - ey) * 0.5
+          local sx, sy = mx + math.sin(e.id + i * 2.1) * 12 * k, my - 14 * k + 10 * k * k
+          lg.setColor(i % 2 == 0 and 0.75 or 1, i % 2 == 0 and 0.58 or 0.85, i % 2 == 0 and 0.35 or 0.4, 1 - k)
+          lg.circle("fill", sx, sy, i % 2 == 0 and 2.2 or 1.5)
+        end
+      else
+        lg.setBlendMode("add")
+        lg.setColor(nr, ng, nb, 0.18); lg.setLineWidth(9); lg.line(ex, ey, tx, ty)
+        lg.setColor(nr, ng, nb, 0.45); lg.setLineWidth(4); lg.line(ex, ey, tx, ty)
+        lg.setColor(0.9, 1, 0.95, 0.75); lg.setLineWidth(1.5); lg.line(ex, ey, tx, ty)
+        for i = 0, 2 do
+          local k = (now * 1.6 + i / 3) % 1
+          lg.setColor(0.9, 1, 0.9, 0.8 * (1 - k * 0.5))
+          lg.circle("fill", ex + (tx - ex) * k, ey + (ty - ey) * k, 2.4)
+        end
+        lg.setColor(nr, ng, nb, 0.5); lg.circle("fill", tx, ty, 6 + math.sin(now * 18 + e.id) * 2)
+        for i = 0, 4 do
+          local a = now * 7 + i * 1.26 + e.id
+          local rr = 5 + ((now * 3 + i * 0.37) % 1) * 9
+          lg.setColor(0.8, 1, 0.85, 0.7)
+          lg.circle("fill", tx + math.cos(a) * rr, ty + math.sin(a) * rr, 1.3)
+        end
+        lg.setColor(nr, ng, nb, 0.7); lg.circle("fill", ex, ey, 3.5)
+      end
+      lg.pop()
     end
   end
+
+  -- smoke, fire, wakes and vapour trails (decor.lua) over the units
+  DECOR.drawAir(world, x0, y0, x1, y1)
+  R.drawPodTops(world)
 
   for _, e in ipairs(list) do
     R.drawHealth(e, sel[e] or e.built < 1 or (e.key == "commander") or e.general or e.squadLeader)
@@ -776,33 +923,16 @@ function R.drawWorld(cam, game)
     end
   end
 
-  -- projectiles
+  -- projectiles (src/shots.lua: shells, missiles, flak, arrows, magic...)
+  local SHOTS = require("src.shots")
   for _, p in ipairs(world.projectiles) do
     if not p.melee and p.x > x0 - 20 and p.x < x1 + 20 and p.y > y0 - 20 and p.y < y1 + 20 then
-      if p.weapon.ballistic then
-        local total = U.dist(p.sx, p.sy, p.tx, p.ty)
-        local left = U.dist(p.x, p.y, p.tx, p.ty)
-        local arc = math.sin((1 - left / math.max(total, 1)) * math.pi) * math.min(60, total * 0.2)
-        if p.weapon.bomb then arc = 0 end
-        lg.setColor(0, 0, 0, 0.3)
+      if groovy() and not p.weapon.ballistic and not p.weapon.torpedo then
+        local rr, gg, bb = hsv(world.time * 2 + p.sx * 0.01, 0.9, 1)
+        lg.setColor(rr, gg, bb)
         lg.circle("fill", p.x, p.y, 3)
-        lg.setColor(1, 0.8, 0.4)
-        lg.circle("fill", p.x, p.y - arc, p.weapon.bomb and 4 or 3.5)
-      elseif p.weapon.torpedo then
-        lg.setColor(0.8, 0.95, 1, 0.8)
-        lg.circle("fill", p.x, p.y, 2.5)
       else
-        local nx, ny = U.norm(p.tx - p.x, p.ty - p.y)
-        if groovy() then
-          local rr, gg, bb = hsv(world.time * 2 + p.sx * 0.01, 0.9, 1)
-          lg.setColor(rr, gg, bb)
-          lg.circle("fill", p.x, p.y, 3)
-        else
-          local cr, cg, cb = teamColor(p.team)
-          lg.setColor(math.min(1, cr + 0.5), math.min(1, cg + 0.5), math.min(1, cb + 0.4))
-          lg.setLineWidth(2)
-          lg.line(p.x, p.y, p.x - nx * 8, p.y - ny * 8)
-        end
+        SHOTS.draw(p, teamColor)
       end
     end
   end

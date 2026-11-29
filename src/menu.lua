@@ -931,7 +931,9 @@ function Menu:draw()
       if r.roster then
         local ck = ARENA.CLASSES[r.roster].key
         lg.setColor(1, 1, 1, 0.9)
-        require("src.icons").draw("cls_" .. ck, r.x + 18, r.y + r.h / 2, r.h - 6)
+        if not require("src.sprites").portrait("cls_" .. ck, r.x + 18, r.y + r.h / 2, r.h - 4, 1) then
+          require("src.icons").draw("cls_" .. ck, r.x + 18, r.y + r.h / 2, r.h - 6)
+        end
       end
     end
     ::nextRect::

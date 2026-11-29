@@ -664,19 +664,54 @@ function W:setDest(e, x, y)
   -- for the goal briefly and search again shortly
   -- (but a unit that has been turned away twice in a row searches anyway: otherwise, with a big
   -- army moving, the units late in the list could walk straight at a mountain forever)
-  if self.pathCount >= 6 and (e.pathWait or 0) < 2 then
+  -- a unit heading the same way as one that searched moments ago, from nearly the same spot,
+  -- takes a copy of its route (an army ordered somewhere would otherwise run one search per
+  -- unit in the same instant: the big stutters in large battles)
+  local map = self.map
+  local T = self.T
+  local gk = layer .. ":" .. math.floor(x / T) .. ":" .. math.floor(y / T) .. ":" .. (self.passFriendly and e.team and self.ally[e.team] or 0)
+  local pc = self.pathShare
+  if not pc or pc.t ~= math.floor(self.time) then pc = { t = math.floor(self.time) }; self.pathShare = pc end
+  local sx, sy = math.floor(e.x / T), math.floor(e.y / T)
+  local shared = pc[gk]
+  if shared and math.abs(shared.sx - sx) <= 3 and math.abs(shared.sy - sy) <= 3 and shared.path[1] then
+    local p1 = shared.path[1]
+    if self.passFriendly and e.team then map.passFor = self.ally[e.team] end
+    local ok = Path.lineClear(map, layer, sx, sy, math.floor(p1.x / T), math.floor(p1.y / T))
+    map.passFor = nil
+    if ok then
+      local cp = {}
+      for k, q in ipairs(shared.path) do cp[k] = { x = q.x, y = q.y } end
+      if #cp > 0 then cp[#cp] = { x = x, y = y } end
+      e.path, e.pathI, e.destX, e.destY = cp, 1, x, y
+      e.pathWait = 0
+      e.repathAt = self.time + 4
+      return
+    end
+  end
+  -- spread expensive searches over frames: past the per-tick cap, head straight for the goal
+  -- briefly and search again shortly. A unit turned away twice in a row gets priority (else a
+  -- big army's last units could walk straight at a mountain forever), up to a hard cap, and
+  -- retries come at slightly different moments so they don't all pile into the same tick
+  local waited = (e.pathWait or 0) >= 2
+  -- (and a time budget: once searching has taken 6 ms this tick, the rest wait - one search for
+  -- somewhere out of reach can take 15 ms on its own)
+  local spent = self.pathCount > 0 and love.timer.getTime() - (self.pathT0 or 0) or 0
+  if (self.pathCount >= 6 and not waited) or self.pathCount >= 12 or (self.pathBudget and self.pathCount > 0 and spent > 0.006) then
     e.pathWait = (e.pathWait or 0) + 1
     e.path = { { x = x, y = y } }
     e.pathI = 1
     e.destX, e.destY = nil, nil
-    e.repathAt = self.time + 0.15
+    e.repathAt = self.time + 0.1 + math.random() * 0.2
     return
   end
   e.pathWait = 0
+  if self.pathCount == 0 then self.pathT0 = love.timer.getTime() end
   self.pathCount = self.pathCount + 1
-  if self.passFriendly and e.team then self.map.passFor = self.ally[e.team] end
-  e.path = Path.find(self.map, layer, e.x, e.y, x, y)
-  self.map.passFor = nil
+  if self.passFriendly and e.team then map.passFor = self.ally[e.team] end
+  e.path = Path.find(map, layer, e.x, e.y, x, y)
+  map.passFor = nil
+  if e.path and #e.path > 0 then pc[gk] = { sx = sx, sy = sy, path = e.path } end
   e.pathI = 1
   e.destX, e.destY = x, y
   e.repathAt = self.time + 4
@@ -1406,6 +1441,7 @@ end
 
 function W:damage(o, amount, attacker)
   if not o.alive or o.dormant or o.neutral then return end
+  if self.onHitFx and amount > 0 then self.onHitFx(self, o, amount) end -- (Craft blood: decor.lua, visual only)
   -- War is Hell: hits draw blood (and the badly hurt cry out)
   if self.wih and o.squad and self.onBlood then self.onBlood(o, amount) end
   if attacker and attacker.x and (self.wih or o.key == "commander") then o.hitFrom = { x = attacker.x, y = attacker.y, t = self.time } end
@@ -1509,7 +1545,7 @@ function W:damage(o, amount, attacker)
     if o.hp <= 0 and m.secondWind and not o.secondWindUsed then
       o.secondWindUsed = true
       o.hp = 1
-      o.invulnUntil = self.time + 6
+      o.invulnUntil = self.time + 4 -- (was 6: a third less, so hanging on in a fight on it gets punished)
       self.effects[#self.effects + 1] = { kind = "levelup", x = o.x, y = o.y, t = 0, life = 1.5, size = 60 }
       if self.onCommanderEvent then self.onCommanderEvent(o, "Second Wind!") end
     end
@@ -1530,6 +1566,7 @@ end
 
 function W:kill(o, attacker)
   if not o.alive then return end
+  if self.onDeathFx then self.onDeathFx(self, o) end -- (wrecks, corpses: decor.lua, visual only)
   if self.tel then self.tel:kill(o, attacker) end
   self:remove(o)
   if self.craft then

@@ -60,6 +60,8 @@ end
 -- Draw a little icon of a unit/building type centered at x,y fitting size s
 function UI.drawIcon(key, x, y, s, team)
   if D.units[key] and D.units[key].heroRecruit then key = "cls_" .. D.units[key].heroRecruit end
+  -- heroes get their portrait (the hero's own picture on a gold-rimmed medallion)
+  if key:match("^cls_") and require("src.sprites").portrait(key, x, y, s, team) then return end
   local d = D.units[key] or (key:match("^cls_") and D.units.commander)
   local cr, cg, cb = R.teamColor(team or 1)
   lg.setLineWidth(1.5)
@@ -432,6 +434,25 @@ function UI.drawLeaderboard(game)
       local pulse = 0.6 + 0.4 * math.sin(love.timer.getTime() * 8)
       lg.setColor(1, 0.6, 0.2, pulse)
       lg.print(string.format("x%.2f", r.mult), x + 214, yy + 2)
+    end
+    -- Commander Arena: a hero who's down is struck through (both sides), with the seconds until
+    -- he's back, so you can see at a glance who's on the field
+    local hc = world.arena and world.teams[r.team].commander
+    if hc and not hc.alive and not r.dead then
+      lg.setColor(0.05, 0.06, 0.08, 0.55)
+      lg.rectangle("fill", x + 3, yy, bw - 6, 20, 3)
+      lg.setColor(1, 0.3, 0.25, 0.95)
+      lg.setLineWidth(2)
+      lg.line(x + 6, yy + 10, x + bw - 6, yy + 10)
+      if hc.respawnAt then
+        local s = math.max(0, math.ceil(hc.respawnAt - world.time))
+        lg.setFont(font(11))
+        lg.setColor(0.06, 0.07, 0.09, 0.9)
+        lg.rectangle("fill", x + bw - 38, yy + 2, 32, 16, 3)
+        lg.setColor(1, 0.75, 0.65)
+        lg.print(s .. "s", x + bw - 22 - font(11):getWidth(s .. "s") / 2, yy + 3)
+        lg.setFont(font(13))
+      end
     end
     yy = yy + rh
   end

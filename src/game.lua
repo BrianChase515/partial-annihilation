@@ -62,6 +62,9 @@ function G.new(opts)
   local world = self.world
   world.humanTeams = {}
   for i, p in ipairs(players) do if p.human then world.humanTeams[i] = true end end
+  -- (real play: route searches also stop for the tick once they've taken 6 ms; test runs stay
+  -- exactly reproducible from their seed)
+  world.pathBudget = not opts.autotest
   R.init(world)
   self.ais = {}
   world.game = self

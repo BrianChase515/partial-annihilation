@@ -15,19 +15,22 @@ local function octile(ax, ay, bx, by)
   return dy + (SQ2 - 1) * dx
 end
 
--- Straight-line walkability between tile centers (supercover-ish sampling)
+-- Straight-line walkability between tile centers (supercover-ish sampling). Hot: called
+-- thousands of times when an army moves, so no tables are made in here.
+local OX = { 0, 0.3, -0.3, 0, 0 }
+local OY = { 0, 0, 0, 0.3, -0.3 }
+local floor = math.floor
 function P.lineClear(map, layer, ax, ay, bx, by)
   local dx, dy = bx - ax, by - ay
   local n = math.ceil(math.max(math.abs(dx), math.abs(dy)) * 3)
   if n == 0 then return true end
+  local passable = map.passable
   for i = 1, n do
     local t = i / n
-    local x, y = ax + dx * t, ay + dy * t
+    local x, y = ax + dx * t + 0.5, ay + dy * t + 0.5
     -- check a small cross around the sample to keep away from corners
-    for _, o in ipairs({ { 0, 0 }, { 0.3, 0 }, { -0.3, 0 }, { 0, 0.3 }, { 0, -0.3 } }) do
-      if not map:passable(layer, math.floor(x + 0.5 + o[1]), math.floor(y + 0.5 + o[2])) then
-        return false
-      end
+    for k = 1, 5 do
+      if not passable(map, layer, floor(x + OX[k]), floor(y + OY[k])) then return false end
     end
   end
   return true
@@ -57,43 +60,89 @@ function P.find(map, layer, sx, sy, gx, gy, budget)
 
   local start = sty * w + stx
   local goal = gty * w + gtx
-  local open = U.newHeap()
-  local g = { [start] = 0 }
-  local came = {}
-  local closed = {}
-  open:push(start, octile(stx, sty, gtx, gty))
+  -- the search below is plain A* (8 directions, no corner cutting), written for speed: arrays
+  -- reused between searches (stamped, so nothing needs clearing), passability and the heap
+  -- inlined. Same tiles, same order, same result as the straightforward version.
+  local ws = map._pathWork
+  if not ws or ws.n ~= w * map.h then ws = { n = w * map.h, g = {}, came = {}, gs = {}, cs = {}, stamp = 0 }; map._pathWork = ws end
+  ws.stamp = ws.stamp + 1
+  local stamp = ws.stamp
+  local G, CAME, GS, CS = ws.g, ws.came, ws.gs, ws.cs
+  local terrain, blocked, H = map.terrain, map.blocked, map.h
+  local pf, allyOf = map.passFor, map.allyOf
+  local LAND, HILL, WATER = 1, 2, 0
+  local function pass(tx, ty)
+    if tx < 0 or ty < 0 or tx >= w or ty >= H then return false end
+    local i = ty * w + tx
+    local bl = blocked[i]
+    if bl and not (pf and type(bl) == "table" and bl.team and allyOf and allyOf[bl.team] == pf) then return false end
+    local t = terrain[i]
+    if layer == "land" then return t == LAND or t == HILL end
+    if layer == "sea" then return t == WATER end
+    return true
+  end
+  local hk, hv, hn = {}, {}, 0
+  local function push(val, key)
+    hn = hn + 1
+    local n = hn
+    hk[n], hv[n] = key, val
+    while n > 1 do
+      local p = floor(n / 2)
+      if hk[p] <= hk[n] then break end
+      hk[p], hk[n] = hk[n], hk[p]
+      hv[p], hv[n] = hv[n], hv[p]
+      n = p
+    end
+  end
+  local function pop()
+    local top = hv[1]
+    hk[1], hv[1] = hk[hn], hv[hn]
+    hk[hn], hv[hn] = nil, nil
+    hn = hn - 1
+    local i, n = 1, hn
+    while true do
+      local l, r = i * 2, i * 2 + 1
+      local m = i
+      if l <= n and hk[l] < hk[m] then m = l end
+      if r <= n and hk[r] < hk[m] then m = r end
+      if m == i then break end
+      hk[m], hk[i] = hk[i], hk[m]
+      hv[m], hv[i] = hv[i], hv[m]
+      i = m
+    end
+    return top
+  end
+  G[start], GS[start], CAME[start] = 0, stamp, nil
+  push(start, octile(stx, sty, gtx, gty))
   local best, bestH = start, octile(stx, sty, gtx, gty)
   local expanded = 0
   local found = false
+  local DX = { 1, -1, 0, 0, 1, 1, -1, -1 }
+  local DY = { 0, 0, 1, -1, 1, -1, 1, -1 }
+  local DC = { 1, 1, 1, 1, SQ2, SQ2, SQ2, SQ2 }
 
-  while open.n > 0 do
-    local cur = open:pop()
-    if not closed[cur] then
-      closed[cur] = true
+  while hn > 0 do
+    local cur = pop()
+    if CS[cur] ~= stamp then
+      CS[cur] = stamp
       if cur == goal then found = true; break end
       expanded = expanded + 1
       if expanded > budget then break end
-      local cx, cy = cur % w, math.floor(cur / w)
-      local cg = g[cur]
-      for _, d in ipairs(DIRS) do
-        local nx, ny = cx + d[1], cy + d[2]
-        if map:passable(layer, nx, ny) then
-          -- no corner cutting
-          local okDiag = true
-          if d[3] ~= 1 then
-            okDiag = map:passable(layer, cx + d[1], cy) and map:passable(layer, cx, cy + d[2])
-          end
-          if okDiag then
-            local ni = ny * w + nx
-            if not closed[ni] then
-              local ng = cg + d[3]
-              if not g[ni] or ng < g[ni] then
-                g[ni] = ng
-                came[ni] = cur
-                local hh = octile(nx, ny, gtx, gty)
-                open:push(ni, ng + hh * 1.05)
-                if hh < bestH then best, bestH = ni, hh end
-              end
+      local cx, cy = cur % w, floor(cur / w)
+      local cg = G[cur]
+      for d = 1, 8 do
+        local ddx, ddy = DX[d], DY[d]
+        local nx, ny = cx + ddx, cy + ddy
+        if pass(nx, ny) and (d <= 4 or (pass(cx + ddx, cy) and pass(cx, cy + ddy))) then
+          local ni = ny * w + nx
+          if CS[ni] ~= stamp then
+            local ng = cg + DC[d]
+            if GS[ni] ~= stamp or ng < G[ni] then
+              G[ni], GS[ni] = ng, stamp
+              CAME[ni] = cur
+              local hh = octile(nx, ny, gtx, gty)
+              push(ni, ng + hh * 1.05)
+              if hh < bestH then best, bestH = ni, hh end
             end
           end
         end
@@ -106,7 +155,8 @@ function P.find(map, layer, sx, sy, gx, gy, budget)
   local n = endNode
   while n do
     tiles[#tiles + 1] = n
-    n = came[n]
+    if n == start then break end
+    n = GS[n] == stamp and CAME[n] or nil
   end
   -- reverse into tile coords
   local pts = {}
@@ -114,13 +164,28 @@ function P.find(map, layer, sx, sy, gx, gy, budget)
     local t = tiles[i]
     pts[#pts + 1] = { t % w, math.floor(t / w) }
   end
-  -- smooth: greedy farthest visible
+  -- smooth: from each waypoint, the farthest point along the route it can see. Found by
+  -- looking ahead in doubling steps and then narrowing down (a handful of sight checks per
+  -- waypoint, where checking every point back from the end took thousands on long routes)
   local out = {}
   local i = 1
-  while i < #pts do
-    local j = #pts
-    while j > i + 1 and not P.lineClear(map, layer, pts[i][1], pts[i][2], pts[j][1], pts[j][2]) do
-      j = j - 1
+  local np = #pts
+  while i < np do
+    local ax, ay = pts[i][1], pts[i][2]
+    local function clear(j) return P.lineClear(map, layer, ax, ay, pts[j][1], pts[j][2]) end
+    local j
+    if clear(np) then j = np
+    else
+      local good, step = i + 1, 2
+      local bad = np
+      while i + step < np do
+        if clear(i + step) then good = i + step; step = step * 2 else bad = i + step; break end
+      end
+      while bad - good > 1 do
+        local mid = floor((good + bad) / 2)
+        if clear(mid) then good = mid else bad = mid end
+      end
+      j = good
     end
     out[#out + 1] = pts[j]
     i = j
