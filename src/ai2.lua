@@ -598,7 +598,8 @@ function AI2:guardCommander(c, before)
       end
     else
       self.cmdMode = "retreat"
-      w:issue(c, { type = "retreat", x = tm.startX, y = tm.startY })
+      local hx, hy = w:homeOf(self.team)
+      w:issue(c, { type = "retreat", x = hx, y = hy })
       Tel.note(w, "commander", self.team, string.format("taking fire at %d%%: pulls out", math.floor(hpf * 100)))
     end
   end

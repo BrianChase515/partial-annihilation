@@ -415,6 +415,15 @@ function R.drawEntity(e, cam, selected)
     lg.setLineWidth(3)
     lg.circle("line", e.x, e.y, d.radius + 10)
   end
+  -- a constructor escorting a unit (a plant rallied onto it): a small wrench
+  local eo = e.orders and e.orders[1]
+  if eo and eo.type == "guard" and e.def.builds and not d.building and zoom > 0.35 and not (R.world and (R.world.craft or R.world.arena)) then
+    local r = d.radius
+    local wx, wy = e.x + r + 2, e.y - r - 2
+    lg.setColor(0, 0, 0, 0.7); lg.setLineWidth(4); lg.line(wx - 4, wy + 4, wx + 3, wy - 3)
+    lg.setColor(0.55, 1, 0.65, 0.95); lg.setLineWidth(2); lg.line(wx - 4, wy + 4, wx + 3, wy - 3)
+    lg.circle("line", wx + 4, wy - 4, 2.6)
+  end
   -- repairing indicator
   if e.healing and zoom > 0.35 then
     local r = d.radius

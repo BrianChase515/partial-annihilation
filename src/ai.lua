@@ -431,7 +431,7 @@ function AI:thinkCommander()
     -- flee home at +50% speed; he only repairs at his spawn point, powered down until full
     self.cmdMode = "retreat"
     self.evading = false
-    world:issue(c, { type = "retreat", x = tmS.startX, y = tmS.startY })
+    world:issue(c, { type = "retreat", x = (world:homeOf(c.team)), y = select(2, world:homeOf(c.team)) })
     return
   end
   if self.cmdMode == "retreat" then
@@ -442,7 +442,7 @@ function AI:thinkCommander()
         -- don't walk back into the fight that chased him out; wait until home is clear
         if homeHot then return end
         self.evading = false
-        world:issue(c, { type = "retreat", x = tmS.startX, y = tmS.startY })
+        world:issue(c, { type = "retreat", x = (world:homeOf(c.team)), y = select(2, world:homeOf(c.team)) })
       end
       return
     end

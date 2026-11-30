@@ -592,8 +592,9 @@ function W:issue(e, order, queue)
   if order.type == "retreat" then
     order.issued = self.time
     local tm = self.teams[e.team]
+    local hx, hy = self:homeOf(e.team)
     if e.key == "commander" and not self.arena and not self.craft and tm and tm.startX
-      and U.dist2(order.x, order.y, tm.startX, tm.startY) < 250 * 250 then order.holdHome = true end
+      and (U.dist2(order.x, order.y, tm.startX, tm.startY) < 250 * 250 or (hx and U.dist2(order.x, order.y, hx, hy) < 250 * 250)) then order.holdHome = true end
   end
   if not queue then
     e.orders = {}
@@ -716,6 +717,15 @@ function W:setDest(e, x, y)
   e.pathI = 1
   e.destX, e.destY = x, y
   e.repathAt = self.time + 4
+end
+
+-- a side's home: in Annihilation the Commander's drop pod (his recharge station, which sits a
+-- little off the start point so it never covers a metal deposit), else the start point
+function W:homeOf(team)
+  local p = self.dropPods and self.dropPods[team]
+  if p then return p.x, p.y end
+  local tm = self.teams[team]
+  return tm and tm.startX, tm and tm.startY
 end
 
 -- Move along path. Returns true when arrived (or stuck at path end).
@@ -1555,7 +1565,7 @@ function W:damage(o, amount, attacker)
       o.recallReady = self.time + 120
       local tm = self.teams[o.team]
       self.effects[#self.effects + 1] = { kind = "levelup", x = o.x, y = o.y, t = 0, life = 0.8, size = 40 }
-      o.x, o.y = tm.startX, tm.startY
+      o.x, o.y = self:homeOf(o.team)
       o.orders, o.path, o.chase = {}, nil, nil
       o.homeX, o.homeY = o.x, o.y
       self.effects[#self.effects + 1] = { kind = "levelup", x = o.x, y = o.y, t = 0, life = 0.8, size = 40 }
@@ -2015,6 +2025,8 @@ function W:updateUnit(e, dt)
     local g = o.target
     if not g or not g.alive then
       self:popOrder(e)
+    elseif e.def.builds and not self.craft and not self.arena and self:buildRangeOf(e) > 0 and self:escortRepair(e, o, g, dt) then
+      -- (a constructor escorting a unit is busy repairing it, or a hurt friendly beside it)
     else
       local t = e.chase
       if t and (not t.alive or U.dist(g.x, g.y, t.x, t.y) > 420) then t = nil; e.path = nil end
@@ -2064,7 +2076,7 @@ function W:updateUnit(e, dt)
     if e.def.weapon then e.disarmed = true end
     if o.holdHome then
       -- the Commander: home, then he waits there (powered down) until he's whole again
-      if o.home or U.dist2(e.x, e.y, o.x, o.y) < 60 * 60 then
+      if o.home or U.dist2(e.x, e.y, o.x, o.y) < 14 * 14 then
         o.home = true
         e.path = nil
         e.retreating = false
@@ -2072,7 +2084,7 @@ function W:updateUnit(e, dt)
         return
       end
       if not e.path or e.destX ~= o.x or e.destY ~= o.y then self:setDest(e, o.x, o.y) end
-      if self:followPath(e, dt, 40) then o.home = true end
+      if self:followPath(e, dt, 8) then o.home = true end
       return
     end
     if not e.path or e.destX ~= o.x or e.destY ~= o.y then self:setDest(e, o.x, o.y) end
@@ -2213,6 +2225,50 @@ function W:updateAssist(e, o, dt)
   end
 end
 
+-- A constructor escorting a unit (a plant rallied onto it, or a guard order): it repairs that
+-- unit first, then the most damaged friendly near it, and otherwise just keeps up with it.
+-- Returns true while it's busy repairing.
+W.ESCORT_REACH = 260
+function W:escortRepair(e, o, g, dt)
+  local function hurt(b)
+    return b and b.alive and b ~= e and b.team == e.team and (b.built or 1) >= 1 and b.hp < b.maxhp - 0.5
+      and U.dist2(b.x, b.y, g.x, g.y) <= (W.ESCORT_REACH + 40) ^ 2
+  end
+  local t = o.fix
+  if hurt(g) then t = g
+  elseif not hurt(t) then
+    t = nil
+    o.fixScan = (o.fixScan or 0) - dt
+    if o.fixScan <= 0 then
+      o.fixScan = 0.5
+      local best, bf
+      self:query(g.x, g.y, W.ESCORT_REACH, function(b)
+        if hurt(b) and b.def.domain ~= "air" then
+          local f = b.hp / b.maxhp -- (units and buildings alike, the worst first)
+          if not bf or f < bf then best, bf = b, f end
+        end
+      end)
+      t = best
+    end
+  end
+  o.fix = t
+  if not t then return false end
+  if not self:builderInRange(e, t) then
+    if not e.path or e.destX ~= t.x or not e.escortRepath or self.time > e.escortRepath then
+      e.escortRepath = self.time + 0.5
+      self:setDest(e, t.x, t.y)
+    end
+    self:followPath(e, dt, self:buildRangeOf(e) * 0.5)
+    return true
+  end
+  e.path = nil
+  local add = math.min(t.maxhp - t.hp, t.maxhp * self:buildPowerOf(e) * dt / ((t.def.cost and t.def.cost.work or 200) * 1.5))
+  add = add * self:payRepair(t, add / t.maxhp)
+  t.hp = math.min(t.maxhp, t.hp + add)
+  e.nanoTarget = t; e.nanoTimer = 0.1
+  return true
+end
+
 -- Repair zone: a constructor stays inside a circle and fixes anything of ours in it
 -- (damaged units and buildings, unfinished buildings). The Commander comes first.
 function W:updateRepairZone(e, o, dt)
@@ -2328,7 +2384,7 @@ function W:produce(f, key)
   local rt = f.rally and f.rally.type == "guard" and f.rally.target
   if rt and rt.alive and self:layerOf(rt) == self:layerOf(u) or (rt and rt.alive and d.domain == "air") then
     -- rally onto a unit: new units join it and follow it around
-    self:issue(u, { type = "guard", target = rt })
+    self:issue(u, { type = "guard", target = rt, rally = true })
   elseif f.rally and f.rally.x then
     self:issue(u, { type = f.rally.type == "amove" and "amove" or "move", x = f.rally.x + math.random(-30, 30), y = f.rally.y + math.random(-30, 30) })
   elseif d.domain ~= "air" then

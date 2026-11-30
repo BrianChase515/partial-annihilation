@@ -371,6 +371,7 @@ function A.update(game, dt)
         w:issue(u, { type = "amove", x = tx + math.random(-60, 60), y = ty + math.random(-60, 60) })
       end
       -- 4. idle constructors: the first job (in the player's order) that has something to do
+      -- (constructors escorting a unit - a plant rallied onto it - are busy: they repair it)
       if slow and (u.key == "builder" or u.key == "seabuilder") and #u.orders == 0 and (v.repair or v.expand or v.power) then
         for _, job in ipairs(A.jobOrder()) do
           if v[job] and A.doJob[job](game, w, team, u) then break end

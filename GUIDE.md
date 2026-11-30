@@ -300,6 +300,8 @@ Combine them however you like. Score keeps running, but only games without gamep
 - **Smart box-select:** dragging over an army skips the constructors (the Commander still comes along); a box of only constructors selects them.
 - **Drag-to-build:** fills an area with buildings, with each constructor taking the nearest jobs first.
 - **Factory output can join a control group** automatically.
+- **Rally a plant onto a unit** (select the plant, right-click one of yours): new units join and follow it. Its new constructors become **escorts**: they repair that unit first, then anything of yours that's hurt near it, and carry a small wrench. Constructors from a plant without a unit rally drive out and take Auto's jobs.
+- **Flee home (`F` on the Commander)** sends him into his recharge station, where he stays powered down until he's fully repaired.
 - **Camera and interface extras:** follow and cinematic cameras, a sidebar of factories and builders, and a clickable game speed.
 
 ## Controls

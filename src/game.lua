@@ -826,7 +826,7 @@ function G:rightClick(wx, wy, queue)
     if #facs > 0 then
       if target and target.team == 1 and not target.def.building then
         for _, f in ipairs(facs) do f.rally = { type = "guard", target = target } end
-        self:notice("New units will join and follow your " .. target.def.name, 2)
+        self:notice("New units will join and follow your " .. target.def.name .. (self.craft and "" or "; constructors escort it and repair it and anything hurt nearby"), 3)
         world.effects[#world.effects + 1] = { kind = "ping", x = target.x, y = target.y, t = 0, life = 0.5, r = 0.4, g = 1, b = 0.6 }
       else
         self:commandMove(wx, wy, "move")
@@ -2558,7 +2558,8 @@ function G:retreat(where)
     if u.key == "commander" then
       -- the Commander flees home (+50% speed), powered down until he's fully repaired there
       local tm = self.world.teams[1]
-      self.world:issue(u, { type = "retreat", x = tm.startX, y = tm.startY })
+      local hx, hy = self.world:homeOf(1)
+      self.world:issue(u, { type = "retreat", x = hx, y = hy })
       self:notice("Commander retreating home: he stays there, weapons off, until fully repaired", 2.5)
     else list[#list + 1] = u end
   end
