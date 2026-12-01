@@ -72,35 +72,56 @@ M.SUITES = { "", "_b", "_c", "_d", "_e", "_f", "_g", "_h", "_i", "_j", "_k", "_l
 -- "_n" Iron Rain, "_o" The Long Night
 -- and three for Annihilation in a rock / prog vein: "_p" Thunder Run (F# minor, drums),
 -- "_q" Steel Sky (B minor, lead guitar), "_r" Glass Mountain (E lydian, 7/8, prog)
-M.POOLS = { rts = { "", "_b", "_c", "_d", "_e", "_p", "_q", "_r" }, craft = { "_f", "_g", "_h", "_i", "_j", "_k", "_l" }, wih = { "_m", "_n", "_o" } }
+-- Which suites each mode plays. Annihilation, Commander Wars and Commander of Heroes share the
+-- RTS score; Craft has its fantasy suites; War is Hell only its own three; the Arena (Commanders
+-- with fantasy heroes) mixes the RTS and Craft scores.
+local RTS = { "", "_b", "_c", "_d", "_e", "_p", "_q", "_r" }
+local CRAFT = { "_f", "_g", "_h", "_i", "_j", "_k", "_l" }
+local ARENA = {}
+for _, s in ipairs(RTS) do ARENA[#ARENA + 1] = s end
+for _, s in ipairs(CRAFT) do ARENA[#ARENA + 1] = s end
+M.POOLS = { rts = RTS, twin = RTS, coh = RTS, craft = CRAFT, wih = { "_m", "_n", "_o" }, arena = ARENA }
 M.LOOPS_PER_SUITE = 1   -- during a match, each suite plays through once, then the next one comes in
 M.NAMES = { [""] = "Annihilation", _b = "Iron Tide", _c = "Ashfall", _d = "Overdrive", _e = "Last Light",
   _f = "Banners of Dawn", _g = "Drums of the Warband", _h = "Moonlit Grove",
   _i = "Frostpeak Vigil", _j = "Caravan of Sands", _k = "The Elven Watch", _l = "Siege of Ironhold",
   _m = "No Man's Land", _n = "Iron Rain", _o = "The Long Night",
   _p = "Thunder Run", _q = "Steel Sky", _r = "Glass Mountain" }
-M.changedAt = nil   -- love.timer time of the last soundtrack change (for the "Music:" label)   -- during a match, move on to another suite after this many loops
+M.changedAt = nil   -- love.timer time of the last soundtrack change (for the "Music:" label)
 
--- a shuffled order of all suites, starting with `first`
-function M.playlist(first, pool)
-  local rest = {}
-  for _, s in ipairs(pool or M.SUITES) do if s ~= first then rest[#rest + 1] = s end end
-  for i = #rest, 2, -1 do local j = rand(1, i); rest[i], rest[j] = rest[j], rest[i] end
-  table.insert(rest, 1, first)
-  return rest
+-- A match plays its pool like a shuffled deck: every suite once, in random order, before any
+-- comes round again (and a new deck never opens on the suite that just ended).
+local function shuffled(pool, skip)
+  local bag = {}
+  for _, s in ipairs(pool) do if s ~= skip then bag[#bag + 1] = s end end
+  for i = #bag, 2, -1 do local j = rand(1, i); bag[i], bag[j] = bag[j], bag[i] end
+  return bag
 end
 
--- start a match: random first suite, then rotate through the rest
+-- the next suite to play: the next card in the deck, though a clear lead or deficit plays a
+-- matching suite (bright or dark) from the deck first if one is left in it. Each suite still
+-- plays once per pass, so the mood can never pin the music to the same one or two tracks.
+function M.nextSuite()
+  local pool = M.pool or M.SUITES
+  if not M.bag or #M.bag == 0 then M.bag = shuffled(pool, #pool > 1 and M.suite or nil) end
+  local mood = M.mood or 0
+  local want = mood > 0.35 and M.BRIGHT or (mood < -0.35 and M.DARK or nil)
+  local pick = 1
+  if want then
+    for i, s in ipairs(M.bag) do if want[s] then pick = i; break end end
+  end
+  return table.remove(M.bag, pick)
+end
+
+-- start a match: a random first suite (not one heard lately), then the rest of the pool shuffled
 function M.match(mode)
   local pool = M.POOLS[mode] or M.SUITES
-  -- start on a different soundtrack than the one that was just playing
   if M.suite then heard(M.suite) end
   local first = pickFrom(pool)
-  M.queue = M.playlist(first, pool)
-  M.qi = 1
-  M.fresh = true
+  M.pool = pool
+  M.bag = shuffled(pool, first)
   M.rotate = true
-  M.start(M.queue[1])
+  M.start(first)
 end
 
 function M.start(suite)
@@ -122,16 +143,8 @@ function M.start(suite)
   if stinger then stinger:stop(); stinger = nil end
   if playing then return end
   playing = true
-  -- start somewhere random in the loop, so no two starts sound the same
+  -- every suite starts from its first bar (joining one partway through sounded cut off)
   local off = 0
-  if stems.ambient then
-    local ok, dur = pcall(function() return stems.ambient:getDuration() end)
-    if ok and dur and dur > 8 then off = rand() * (dur - 4) end
-    -- in a match the suite plays through once from here, so don't start it right at the end
-    -- (the match's first suite joins somewhere in its first third; the ones after start at the top)
-    if M.rotate and ok and dur and dur > 8 then off = M.fresh and rand() * dur * 0.35 or 0 end
-    M.fresh = nil
-  end
   lastTell, loops = off, 0
   for _, s in pairs(stems) do s:seek(off); s:play() end
   M.changedAt = love.timer.getTime()
@@ -184,17 +197,7 @@ function M.update(dt, level)
     swap = swap - dt / 2.5
     if swap <= 0 then
       swapping = false
-      M.qi = (M.qi or 1) % #(M.queue or M.SUITES) + 1
-      -- a clear lead or deficit picks the next suite to suit it, if the pool has one
-      local q = M.queue or M.SUITES
-      local want = (M.mood or 0) > 0.35 and M.BRIGHT or ((M.mood or 0) < -0.35 and M.DARK or nil)
-      if want and not want[q[M.qi]] then
-        for k = 1, #q do
-          local j = (M.qi + k - 2) % #q + 1
-          if want[q[j]] and q[j] ~= M.suite then q[M.qi], q[j] = q[j], q[M.qi]; break end
-        end
-      end
-      M.start(q[M.qi])
+      M.start(M.nextSuite())
       swap = 0
     end
   elseif swap < 1 then

@@ -2281,6 +2281,8 @@ local function script(mode, secs)
     if opts.mods.sandbox then opts.sandbox = { you = { tank = 30, artillery = 10, battleship = 2 }, enemy = { tank = 30, gunship = 8 } } end
   end
   if mode == "arena" then opts.mode = "arena"; opts.players[1].class = os.getenv("PA_CLASS") or "ranger" end
+  -- PA_WHEEL=1: Commander Wars ("twin") or the Arena with its order / callout wheel open
+  if mode == "twin" then opts.twin, opts.aiV2 = true, true; opts.players = { { ally = 1, level = 5 }, { ally = 2, level = 5 } } end
   if mode == "arena" and os.getenv("PA_FIVE") then
     opts.size, opts.template = 112, "battlefield"
     opts.players = {}
@@ -2749,6 +2751,11 @@ local function script(mode, secs)
     game.cam.zoom = 1
     game:centerOn(c.x, c.y)
     for _ = 1, 4 do game:update(1 / 30); frame() end
+  end
+  if os.getenv("PA_WHEEL") then
+    local W, H = love.graphics.getDimensions()
+    if mode == "twin" then game.twinWheel = {} else game.pingWheel = { wx = c.x, wy = c.y } end
+    love.mouse.setPosition(W / 2 + 120, H / 2 - 40 - 60)
   end
   pending = "uishot_" .. mode .. ".png"
   frame(); frame()

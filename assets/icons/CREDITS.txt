@@ -125,3 +125,19 @@ rw_ensnare     bolas by lorc  https://game-icons.net/1x1/lorc/bolas.html
 rw_venom       poison-bottle by lorc  https://game-icons.net/1x1/lorc/poison-bottle.html
 rw_pulverize   minotaur by lorc  https://game-icons.net/1x1/lorc/minotaur.html
 gnollarcher    bowman by lorc  https://game-icons.net/1x1/lorc/bowman.html
+
+# order and callout wheels (Commander Wars orders, Arena callouts)
+call_defendbase castle by delapouite  https://game-icons.net/1x1/delapouite/castle.html
+call_gather    rally-the-troops by lorc  https://game-icons.net/1x1/lorc/rally-the-troops.html
+call_help      life-buoy by delapouite  https://game-icons.net/1x1/delapouite/life-buoy.html
+call_missing   uncertainty by lorc  https://game-icons.net/1x1/lorc/uncertainty.html
+call_objective flag-objective by delapouite  https://game-icons.net/1x1/delapouite/flag-objective.html
+call_omw       run by lorc  https://game-icons.net/1x1/lorc/run.html
+call_push      push by delapouite  https://game-icons.net/1x1/delapouite/push.html
+call_retreat   return-arrow by lorc  https://game-icons.net/1x1/lorc/return-arrow.html
+order_attack   crossed-swords by lorc  https://game-icons.net/1x1/lorc/crossed-swords.html
+order_free     wingfoot by lorc  https://game-icons.net/1x1/lorc/wingfoot.html
+order_guard    checked-shield by lorc  https://game-icons.net/1x1/lorc/checked-shield.html
+order_home     castle by delapouite  https://game-icons.net/1x1/delapouite/castle.html
+order_hunt     on-target by lorc  https://game-icons.net/1x1/lorc/on-target.html
+order_raid     torch by delapouite  https://game-icons.net/1x1/delapouite/torch.html

@@ -10,6 +10,7 @@
 -- units to guard you, H sends the army home. Kills feed a little metal and energy to your side.
 local D = require("src.defs")
 local U = require("src.util")
+local ICONS = require("src.icons")
 
 local TW = {}
 
@@ -1312,13 +1313,19 @@ function TW.drawWheel(game)
     lg.polygon("line", pts)
     local am = (a0 + a1) / 2
     local tx, ty = cx + math.cos(am) * (r0 + r1) / 2, cy + math.sin(am) * (r0 + r1) / 2
-    lg.setFont(font(14))
+    -- the order's symbol, the name under it
+    lg.setColor(on and 1 or 0.78, on and 0.85 or 0.82, on and 0.45 or 0.9, on and 1 or 0.8)
+    local iconed = ICONS.draw("order_" .. d.key, tx, ty - 18, on and 36 or 32)
+    local f = font(14)
+    local _, lines = f:getWrap(d.name, 130)
+    local ny = iconed and ty + 4 or ty - 16
+    lg.setFont(f)
     lg.setColor(1, 1, 1, on and 1 or 0.8)
-    lg.printf(d.name, tx - 70, ty - 16, 140, "center")
+    lg.printf(d.name, tx - 65, ny, 130, "center")
     if cur[d.key] then
       lg.setFont(font(10))
       lg.setColor(0.5, 1, 0.55, 0.9)
-      lg.printf("in effect", tx - 60, ty + 6, 120, "center")
+      lg.printf("in effect", tx - 60, ny + #lines * f:getHeight() + 1, 120, "center")
     end
   end
   lg.setLineWidth(1)

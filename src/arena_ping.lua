@@ -10,6 +10,7 @@
 -- and they say so. A ping is an errand: they do it for a while, then go back to their lane.
 local U = require("src.util")
 local Map = require("src.map")
+local ICONS = require("src.icons")
 
 local P = {}
 
@@ -235,13 +236,17 @@ function P.drawWheel(game)
     lg.polygon("line", pts)
     local am = (a0 + a1) / 2
     local tx, ty = cx + math.cos(am) * (r0 + r1) / 2, cy + math.sin(am) * (r0 + r1) / 2
-    lg.setColor(col[1], col[2], col[3], on and 1 or 0.7)
-    lg.circle("fill", tx, ty - 26, 4)
     local f = font(14)
+    local _, lines = f:getWrap(d.name, 92)
+    -- the callout's symbol in its colour, the name under it
+    lg.setColor(col[1], col[2], col[3], on and 1 or 0.75)
+    local ih = on and 34 or 30
+    if not ICONS.draw("call_" .. d.key, tx, ty - 14 - (#lines - 1) * f:getHeight() / 2, ih) then
+      lg.circle("fill", tx, ty - 26, 4)
+    end
     lg.setFont(f)
     lg.setColor(1, 1, 1, on and 1 or 0.8)
-    local _, lines = f:getWrap(d.name, 92)
-    lg.printf(d.name, tx - 46, ty - 4 - #lines * f:getHeight() / 2, 92, "center")
+    lg.printf(d.name, tx - 46, ty + 8 - (#lines - 1) * f:getHeight() / 2, 92, "center")
   end
   lg.setLineWidth(1)
   lg.setFont(font(13))
