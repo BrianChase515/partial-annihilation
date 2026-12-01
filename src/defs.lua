@@ -6,7 +6,7 @@
 local D = {}
 
 D.TILE = 32
-D.VERSION = "0.29.12"
+D.VERSION = "0.29.13"
 -- high-score season: every minor version (0.25, 0.26...) is a new season - the game changes a lot
 -- between them, so scores are only compared like for like
 D.SEASON = D.VERSION:match("^(%d+%.%d+)")
@@ -16,7 +16,7 @@ D.MODE_VERSIONS = {
   arena = { "0.6", "Playable end to end; heroes and maps still being tuned." },
   craft = { "0.8", "Close: races, heroes, maps and the computer opponent are in; first balance pass over a few hundred computer games done." },
   coh = { "0.4", "Squads, leader skills, capture points and tickets - and War is Hell. Still being balanced." },
-  twin = { "0.1", "Prototype: Annihilation where you steer only your Commander, twin-stick style, and the computer runs every base." },
+  twin = { "0.6", "Playable: Annihilation where you steer only your Commander, twin-stick style, and the computer runs every base. Still being tuned." },
 }
 D.MODE_NAMES = { rts = "Annihilation", arena = "Commander Arena", craft = "Commander Craft", coh = "Commander of Heroes", twin = "Commander Wars" }
 

@@ -243,7 +243,7 @@ A fourth mode, in the spirit of Company of Heroes, built on Annihilation's units
 
 ## Commander Wars (prototype)
 
-Annihilation as a twin-stick shooter: you steer only your Commander, and the computer plays the whole RTS around you - every base, yours included (it runs your side at the difficulty set on your row of the title screen). The game still ends when a Commander dies. Pick the **Commander Wars** card on the title screen; 2 to 4 players and teams work as in Annihilation. Each side starts with two Constructors, since the Commander doesn't build here. Not scored (mode version 0.1). F1 in the game lists every control.
+Annihilation as a twin-stick shooter: you steer only your Commander, and the computer plays the whole RTS around you - every base, yours included (it runs your side at the difficulty set on your row of the title screen). The game still ends when a Commander dies. Pick the **Commander Wars** card on the title screen; 2 to 4 players and teams work as in Annihilation. Each side starts with two Constructors, since the Commander doesn't build here. Not scored (mode version 0.6). F1 in the game lists every control.
 
 - **Move and shoot.** WASD or the arrow keys move (the arrows never pan the map here), the mouse aims, hold the left button to fire. Shots fly where you aim and hit the first enemy in their path; shots at any Commander are aimed at where he'll be, so keep moving and they miss. Shells land on a spot: step out of it.
 - **The view is locked on him** at a fixed zoom. Hold the right (or middle) mouse button to look ahead toward the pointer; let go and it comes back. The minimap is there to read, not to click, and there are no base alarms: you're one man on the field.
