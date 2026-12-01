@@ -1486,6 +1486,7 @@ function G:update(dt)
   end
   if self.paused or self.menuOpen or self.naming or self.autoOpen then return end
   if self.mercy and not self.mercy.choice then return end
+  if self.arena then require("src.arena_ping").update(self) end
 
   -- camera panning: arrows / screen edge (wider zone, speeds up near the very edge)
   local w, h = self:viewSize()
@@ -1517,6 +1518,7 @@ function G:update(dt)
   -- High speeds on a slow machine: a frame does at most ~0.1 s of real work and the rest
   -- is dropped, so the game runs as fast as it can instead of locking up
   local step = math.min(dt, 0.05) * self.speed
+  if self.pingWheel then step = step * 0.25 end -- (Arena: the world slows while you pick a callout)
   local n = math.max(1, math.ceil(step / 0.034))
   local t0 = love.timer.getTime()
   for i = 1, n do
@@ -1688,6 +1690,7 @@ function G:drawOverlays()
   local lg = love.graphics
   local world = self.world
   local T = D.TILE
+  if self.arena then require("src.arena_ping").drawWorld(self) end
   if self.flag then
     local fx, fy = self.flag.x, self.flag.y
     lg.setColor(0, 0, 0, 0.4)
@@ -1903,7 +1906,9 @@ function G:mousepressed(x, y, button)
   if self.menuOpen then return UI.menuClick(self, x, y, button) end
   if self.autoOpen then self.autoOpen = require("src.automation").click(x, y); return end
   if self.mercy and not self.mercy.choice then return UI.mercyClick(self, x, y, button) end
+  if self.pingWheel then return end
   if UI.click(self, x, y, button) then return end
+  if self.arena and require("src.arena_ping").mousepressed(self, x, y, button) then return end
   local wx, wy = self:screenToWorld(x, y)
   local shift = love.keyboard.isDown("lshift", "rshift")
   if button == 1 then
@@ -2146,6 +2151,7 @@ function G:wheelmoved(dx, dy)
   if UI.overPanel(self, mx, my) then return end
   if love.keyboard.isDown("lalt", "ralt") then
     -- Option + two-finger scroll pans (handy on a trackpad)
+    if self.altPing then self.altPing.used = true end -- (not an Arena ping, then)
     self.follow = nil
     local sp = 40 * require("src.settings").v.scroll
     self.cam.x = self.cam.x - dx * sp / self.cam.zoom
@@ -2223,6 +2229,8 @@ function G:keypressed(key)
   end
   if self.autoOpen then return end
   if key == "k" and not self.menuOpen and require("src.automation").applies(self) then self.autoOpen = true; return end
+  -- Arena: Alt pings, hold Tab for the callout wheel (Esc closes it)
+  if self.arena and not self.menuOpen and require("src.arena_ping").keypressed(self, key) then return end
   if key == "escape" then
     if self.showHelp then self.showHelp = false
     elseif self.mode then self.mode = nil

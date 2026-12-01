@@ -1996,6 +1996,11 @@ Your Commander
   R ......................... your ultimate (unlocks at level 6)
   Z / X ..................... choose a level-up card
   C / Space ................. jump to your Commander      L ... follow camera
+  Alt (tap) or Alt+click .... ping: an enemy = attack it, one of ours = defend it, ground = go there
+  Hold Tab .................. callout wheel (the game slows): Gather, Push this lane, Objective,
+                              Defend the base, Retreat, Missing enemy, On my way, Help me
+  Computer allies hear pings and callouts and act on them - unless it's a tower dive or a fight
+  they can't win, and then they say so.
 
 Leveling
   Experience comes from creeps (the full value if your Commander or his summons land the killing shot,
@@ -2836,6 +2841,7 @@ function UI.draw(game)
 
   if not game.showHelp and not game.menuOpen then UI.drawPendingTip(game) else game.pendingTip = nil end
   if not game.menuOpen then UI.drawMercy(game) end
+  if game.pingWheel then require("src.arena_ping").drawWheel(game) end
   if game.showHelp then UI.drawHelp(game.craft and "craft" or (game.world.squads and "coh") or game.arena) end
   if game.menuOpen then UI.drawMenu(game) end
   if game.autoOpen then require("src.automation").draw(game, font) end

@@ -397,6 +397,45 @@ local function script()
   while love.timer.getTime() - t2 < 1.7 do game:update(1 / 60); frame() end
   log("arena over", w.over and w.over.winnerAlly)
   shot("arena_over.png")
+  -- Arena pings and callouts: you and a computer ally against two
+  game = startFn({ mode = "arena", size = 80, seed = 4, players = {
+    { human = true, ally = 1, class = "ranger" }, { ally = 1, level = 6, class = "warden" },
+    { ally = 2, level = 5, class = "juggernaut" }, { ally = 2, level = 5, class = "hexer" } } })
+  w = game.world
+  local PING = require("src.arena_ping")
+  for _ = 1, 30 * 25 do game:update(1 / 30) end
+  local mateAI
+  for _, ai in ipairs(game.ais) do if ai.team == 2 then mateAI = ai end end
+  local mate = w.teams[2].commander
+  local gx, gy = mateAI:lanePoint(0.08)
+  local d0 = U_dist(mate.x, mate.y, gx, gy)
+  local p = PING.send(game, "auto", gx, gy)
+  for _ = 1, 30 * 9 do game:update(1 / 30) end
+  local rp = (w.arena.pingReplies or {})[1]
+  log("ping kind:", p and p.kind, "ally reply:", rp and rp.text, "errand:", mateAI.errand and mateAI.errand.kind,
+    "distance before / after:", math.floor(d0), math.floor(U_dist(mate.x, mate.y, gx, gy)), "mode:", mateAI.mode)
+  game:centerOn(mate.x, mate.y)
+  frame(); shot("arena_ping.png")
+  -- the enemy Core is shielded: he says no
+  local p2 = PING.send(game, "auto", w.arena.core2.x, w.arena.core2.y)
+  for _ = 1, 30 * 6 do game:update(1 / 30) end
+  log("ping on the enemy Core:", p2 and p2.kind, "reply:", w.arena.pingReplies[#w.arena.pingReplies].text)
+  -- Alt tap pings at the pointer
+  local n0 = w.arena.pingN
+  key("lalt"); game:update(1 / 30)
+  log("Alt tap pings:", w.arena.pingN == n0 + 1)
+  -- the callout wheel (a controller pointing up = Gather), and the world slows while it's open
+  PING.openWheel(game, true, gx, gy)
+  game.pingWheel.fakeAxes = { righty = -1 }
+  local t0 = w.time
+  for _ = 1, 30 do game:update(1 / 30) end
+  log("slow while the wheel is open:", math.floor((w.time - t0) * 100 + 0.5) / 100)
+  frame(); shot("arena_wheel.png")
+  PING.closeWheel(game, true)
+  local last = w.arena.pings[#w.arena.pings]
+  log("wheel callout:", last.kind)
+  for _ = 1, 30 * 5 do game:update(1 / 30) end
+  log("gather errand:", mateAI.errand and mateAI.errand.kind)
   local MUSIC = require("src.music")
   log("music heat", MUSIC.heat, "intensity", math.floor(MUSIC.intensity * 100) / 100)
   log("DONE")
