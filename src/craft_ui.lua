@@ -40,6 +40,29 @@ function CU.drawOver(world, cam, list)
         lg.setColor(1, 0.9, 0.5)
         lg.print(txt, e.x - font(11):getWidth(txt) * s / 2, e.y + half + 12, 0, s, s)
       end
+      -- your workers on it: one pip each, out of the cap (green and FULL when it's full)
+      local C = require("src.craft")
+      local n = C.minersOn(world, world.playerTeam or 1, e)
+      local cap = C.MINE_CAP
+      local s = 1 / math.max(cam.zoom, 0.7)
+      local py = e.y + half + (cam.zoom > 0.5 and 30 or 16) * s
+      local gap = 11 * s
+      local full = n >= cap
+      for i = 1, cap do
+        local px = e.x + (i - (cap + 1) / 2) * gap
+        lg.setColor(0, 0, 0, 0.65); lg.circle("fill", px, py, 4.2 * s)
+        if i <= n then
+          if full then lg.setColor(0.45, 1, 0.5) else lg.setColor(1, 0.82, 0.25) end
+          lg.circle("fill", px, py, 3.2 * s)
+        else
+          lg.setColor(1, 1, 1, 0.35); lg.setLineWidth(1); lg.circle("line", px, py, 3 * s)
+        end
+      end
+      if full and cam.zoom > 0.5 then
+        lg.setFont(font(10))
+        lg.setColor(0.45, 1, 0.5)
+        lg.print("FULL", e.x + (cap + 1) / 2 * gap, py - 6 * s, 0, s, s)
+      end
     elseif e.carry and e.alive then
       if e.carry.kind == "gold" then lg.setColor(1, 0.82, 0.25) else lg.setColor(0.55, 0.36, 0.18) end
       lg.circle("fill", e.x + 7, e.y - 7, 4)

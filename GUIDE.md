@@ -138,7 +138,8 @@ Switch the title screen to **COMMANDER CRAFT** for a classic fantasy-RTS ruleset
   - **Vanguard** (order and steel): Footmen, Riflemen, Knights, Clerics, Magi, Mortar Teams and Gryphon Riders.
   - **Warband** (tribes and beasts): Grunts, Headhunters, Raiders, Shamans, Mystics, Demolishers, Wyvern Riders and Ironhides.
   - Each race has its own workers, farms, barracks, altar, smithy, tower and tech buildings, and its own hero classes taken from the Arena: Warden, Ranger, Elementalist, Ascetic and Infiltrator for the Vanguard; Juggernaut, Shifter, Hexer, Spiritcaller and Reclaimer for the Warband.
-- **Gold and wood.** Workers mine gold (one at a time inside a mine, about five per mine) and chop trees, carrying it home to a hall or mill. Mines run dry.
+- **Gold and wood.** Workers mine gold and chop trees, carrying it home to a hall or mill. Mines run dry.
+- **Five workers per mine.** One worker goes inside a mine at a time, so five keep it busy and a sixth would only stand in line. The cap is enforced: five pips under each mine show how many of your workers are on it (green and FULL at five), hovering or selecting a mine says "Your workers: n / 5", and extras you send to a full mine move on to the nearest mine with room, or to wood, with a notice saying where they went. Auto's idle workers only go to mines with room.
 - **Food and upkeep.** Every unit costs food (farms and halls provide it, up to 80). Above 40 food your gold income drops 30%, above 60 it drops 60%.
 - **Three tiers.** Town Hall → Keep → Castle (Great Hall → Stronghold → Fortress) unlock units, buildings, research and your 2nd and 3rd hero.
 - **No free upgrades.** Units never level up. Every improvement is bought: weapons and armor (three levels) at the Blacksmith / War Mill, and each production building researches upgrades for its own units (Defend, Long Rifles, Berserker Strength, Ensnare, Pulverize and more).

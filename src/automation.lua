@@ -28,7 +28,7 @@ A.RULES = {
     value = "builderMin", min = 1, max = 8, step = 1, unit = " minimum" },
 }
 A.JOBS = {
-  gather = { label = "Gather", desc = "Go to work: gold until the nearest mine has five workers, then wood." },
+  gather = { label = "Gather", desc = "Go to work: gold at the nearest mine with room (five workers fill a mine), then wood." },
   crepair = { label = "Repair", desc = "Fix damaged buildings of yours nearby." },
   repair = { label = "Repair", desc = "Fix damaged units and buildings near it (costs resources)." },
   expand = { label = "Expand", desc = "Claim the nearest free metal deposit by the walk there (Sea Constructors: offshore). Skips ones with enemies near." },

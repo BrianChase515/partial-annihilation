@@ -1444,7 +1444,12 @@ function UI.drawInfo(game, L)
       elseif L >= CMD.NUKE_LEVEL then hpTxt = hpTxt .. string.format("    Commander level %d   XP %d / %d to the next nuke", L, e.cxp or 0, CMD.THRESHOLDS[L + 1])
       else hpTxt = hpTxt .. string.format("    Commander level %d   XP %d / %d (earn it with his own kills)", L, e.cxp or 0, CMD.THRESHOLDS[L + 1]) end
     elseif game.craft then
-      if e.key == "goldmine" then hpTxt = string.format("%d / %d gold left", e.gold, e.goldMax) end
+      if e.key == "goldmine" then
+        local C = require("src.craft")
+        local n = C.minersOn(game.world, 1, e)
+        hpTxt = string.format("%d / %d gold left    Your workers: %d / %d %s", e.gold, e.goldMax, n, C.MINE_CAP,
+          n >= C.MINE_CAP and "(full)" or string.format("(room for %d more)", C.MINE_CAP - n))
+      end
       if e.carry then hpTxt = hpTxt .. string.format("    carrying %d %s", e.carry.amount, e.carry.kind) end
       if d.food and d.building then hpTxt = hpTxt .. string.format("    +%d food", d.food) end
     elseif d.weapon and e.built >= 1 then
@@ -2577,6 +2582,42 @@ end
 
 ---------------------------------------------------------------------------
 
+-- Commander Craft: hover a gold mine to see how full it is
+function UI.drawMineHover(game)
+  local world = game.world
+  if not world.craft then return end
+  local mx, my = love.mouse.getPosition()
+  local w, h = lg.getDimensions()
+  if my < UI.TOP_H or my > h - UI.PANEL_H - UI.ORDERS_H then return end
+  local wx, wy = game:screenToWorld(mx, my)
+  local m = world:entityAt(wx, wy, function(o) return o.key == "goldmine" end)
+  if not m then return end
+  local C = require("src.craft")
+  local n = C.minersOn(world, 1, m)
+  local lines = {
+    string.format("Gold Mine  -  %s gold left", U.fmt(math.floor(m.gold))),
+    string.format("Your workers: %d / %d  -  %s", n, C.MINE_CAP, n >= C.MINE_CAP and "full" or string.format("room for %d more", C.MINE_CAP - n)),
+    "One worker goes inside at a time, so five keep it busy. Workers sent to a full mine move on to the next one with room, or to wood.",
+  }
+  local f = font(12)
+  local bw = 360
+  local lh = f:getHeight() + 3
+  local bh = 14
+  for _, l in ipairs(lines) do local _, wr = f:getWrap(l, bw - 20); bh = bh + #wr * lh end
+  local x, y = math.min(mx + 18, w - bw - 8), math.max(UI.TOP_H + 4, my - bh - 12)
+  panelBox(x, y, bw, bh, 0.92)
+  lg.setFont(f)
+  local yy = y + 7
+  for i, l in ipairs(lines) do
+    if i == 1 then lg.setColor(1, 0.85, 0.35) elseif i == 2 then
+      if n >= C.MINE_CAP then lg.setColor(0.45, 1, 0.5) else lg.setColor(1, 1, 1) end
+    else lg.setColor(0.7, 0.75, 0.82) end
+    lg.printf(l, x + 10, yy, bw - 20, "left")
+    local _, wr = f:getWrap(l, bw - 20)
+    yy = yy + #wr * lh
+  end
+end
+
 -- Arena: hover any Commander to read his class, level and the skills he has learned
 function UI.drawCommanderHover(game)
   local world = game.world
@@ -2643,6 +2684,7 @@ function UI.draw(game)
   UI.drawJunglePanel(game)
   if game.arena then UI.drawLanePanel(game) end
   UI.drawCommanderHover(game)
+  UI.drawMineHover(game)
   UI.drawMusicLabel(w - 12, L.panelY - UI.ORDERS_H - 24, true)
   -- bottom panel
   lg.setColor(0.06, 0.08, 0.11, 0.95)

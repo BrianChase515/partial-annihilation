@@ -124,6 +124,14 @@ function G.new(opts)
       self:notice(D.teamName[e.team] .. "'s Commander " .. (e.clevel > 5 and ("reached level " .. e.clevel .. ": another NUKE.") or "now has a NUKE."), 4)
     end
   end
+  world.onMineFull = function(team, toMine, toWood)
+    if team ~= 1 then return end
+    local C = require("src.craft")
+    local parts = {}
+    if toMine > 0 then parts[#parts + 1] = toMine .. " to another mine" end
+    if toWood > 0 then parts[#parts + 1] = toWood .. " to wood" end
+    self:notice(string.format("Gold mine full (%d workers): %s", C.MINE_CAP, table.concat(parts, ", ")), 2.5)
+  end
   world.onCommanderEvent = function(e, text)
     if e.team == 1 then self:notice(text, 2)
     elseif world:isVisible(e) then self:notice(D.teamName[e.team] .. " Commander: " .. text, 2) end

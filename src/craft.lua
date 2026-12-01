@@ -13,6 +13,8 @@ local XPDBG = os.getenv("PA_XPDBG")
 C.XP_MUL = 1.9            -- hero experience per kill (scaled from the Arena's numbers)
 C.HERO_XP_RANGE = 1000
 C.MINE_TIME = 1.0         -- seconds a worker spends inside a gold mine
+C.MINE_CAP = 5            -- workers per mine per side: one goes inside at a time, so five keep a
+                          -- mine busy and a sixth would only stand in line. Extras are moved on
 C.CHOP_TIME = 5.5         -- seconds to chop a load of wood
 C.GOLD_LOAD, C.WOOD_LOAD = 10, 10
 C.UPKEEP = { { 40, 1.0, "No upkeep" }, { 60, 0.7, "Low upkeep (-30% gold)" }, { 999, 0.4, "High upkeep (-60% gold)" } }
@@ -473,6 +475,87 @@ function C.nearestMine(w, x, y)
   return best, bd
 end
 
+-- a side's workers on a mine (sent there, inside it, or carrying its gold home): from the count
+-- the cap keeps (C.enforceMineCap, twice a second), or counted now if there isn't one yet
+function C.minersOn(w, team, m)
+  local mc = w.craft.minerCount
+  if mc and mc[m] then return mc[m][team] or 0 end
+  local n = 0
+  for _, e in ipairs(w.entities) do
+    local o = e.alive and e.team == team and e.orders and e.orders[1]
+    if o and o.type == "harvest" and o.kind == "gold" and o.target == m then n = n + 1 end
+  end
+  return n
+end
+
+-- the nearest mine with room for one more of this side's workers (within maxD)
+function C.mineWithRoom(w, team, x, y, maxD, skip)
+  local best, bd
+  for _, m in ipairs(w.craft.mines) do
+    if m ~= skip and m.alive and m.gold > 0 and C.minersOn(w, team, m) < C.MINE_CAP then
+      local d = U.dist(x, y, m.x, m.y)
+      if d <= (maxD or 1e9) and (not bd or d < bd) then best, bd = m, d end
+    end
+  end
+  return best, bd
+end
+
+-- the cap: a mine with more than MINE_CAP of a side's workers sends the newest arrivals (not
+-- those inside or carrying its gold) to the nearest mine with room, else to the nearest trees
+function C.enforceMineCap(w)
+  local st = w.craft
+  -- 1. who is on which mine, for every side
+  local by, count = {}, {}
+  for _, e in ipairs(w.entities) do
+    local o = e.alive and e.def.worker and e.orders and e.orders[1]
+    if o and o.type == "harvest" and o.kind == "gold" and o.target then
+      local m = o.target
+      by[m] = by[m] or {}
+      by[m][e.team] = by[m][e.team] or {}
+      table.insert(by[m][e.team], e)
+      count[m] = count[m] or {}
+      count[m][e.team] = (count[m][e.team] or 0) + 1
+    end
+  end
+  st.minerCount = count -- (C.minersOn reads this: live while extras move below)
+  -- 2. move the extras: keep those already working it (inside, or carrying its gold), then the
+  --    earliest sent; the rest go to the nearest mine with room, else to the trees
+  local moved = {}
+  for m, teams in pairs(by) do
+    for team, list in pairs(teams) do
+      if #list > C.MINE_CAP then
+        table.sort(list, function(a, b)
+          local wa, wb = (a.inMine or a.carry) and 0 or 1, (b.inMine or b.carry) and 0 or 1
+          if wa ~= wb then return wa < wb end
+          return (a.orders[1].issued or 0) < (b.orders[1].issued or 0)
+        end)
+        for i = C.MINE_CAP + 1, #list do
+          local e = list[i]
+          local mv = moved[team] or { mine = 0, wood = 0 }
+          moved[team] = mv
+          local alt = C.mineWithRoom(w, team, e.x, e.y, 1400, m)
+          if alt then
+            w:issue(e, { type = "harvest", kind = "gold", target = alt })
+            count[alt] = count[alt] or {}
+            count[alt][team] = (count[alt][team] or 0) + 1
+            mv.mine = mv.mine + 1
+          else
+            local tx, ty = w.map:tileAt(e.x, e.y)
+            local tr = C.nearestTree(w, tx, ty, 18) or C.nearestTree(w, tx, ty, 40)
+            if tr then w:issue(e, { type = "harvest", kind = "wood", tree = tr })
+            else e.orders, e.path = {}, nil end
+            mv.wood = mv.wood + 1
+          end
+          count[m][team] = count[m][team] - 1
+        end
+      end
+    end
+  end
+  for team, mv in pairs(moved) do
+    if w.onMineFull then w.onMineFull(team, mv.mine, mv.wood) end
+  end
+end
+
 function C.nearestDropoff(w, team, x, y, kind)
   local best, bd
   for _, e in ipairs(w.entities) do
@@ -566,7 +649,10 @@ function C.updateHarvest(w, e, o, dt)
     end
     e.carry = nil
     o.returning = nil
-    if o.kind ~= carry.kind then o.kind = carry.kind end
+    -- (after dropping it off: carry on with what it was carrying - unless it was sent somewhere
+    -- in particular, a mine or a tree. A worker full of wood sent to a mine used to drop the wood
+    -- and wander back to the trees)
+    if o.kind ~= carry.kind and not o.target and not o.tree then o.kind = carry.kind end
     return
   end
   -- 2. gold: walk to the mine, wait your turn, go inside
@@ -650,14 +736,8 @@ function C.autoGather(w, u, rally)
     end
     return
   end
-  local m = C.nearestMine(w, u.x, u.y)
-  local onGold = 0
+  local m = C.mineWithRoom(w, u.team, u.x, u.y, 900)
   if m then
-    for _, e in ipairs(w.entities) do
-      if e.alive and e.team == u.team and e.orders and e.orders[1] and e.orders[1].type == "harvest" and e.orders[1].target == m then onGold = onGold + 1 end
-    end
-  end
-  if m and U.dist(u.x, u.y, m.x, m.y) < 900 and onGold < 5 then
     w:issue(u, { type = "harvest", kind = "gold", target = m })
   else
     local tx, ty = w.map:tileAt(u.x, u.y)
@@ -686,6 +766,8 @@ function C.update(w, dt)
   local st = w.craft
   if w.over then return end
   local t = w.time
+  st.capT = (st.capT or 0) - dt
+  if st.capT <= 0 then st.capT = 0.5; C.enforceMineCap(w) end
   -- workers inside a mine come out with gold
   for _, e in ipairs(w.entities) do
     if e.alive and e.inMineUntil and t >= e.inMineUntil then
