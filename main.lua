@@ -530,6 +530,22 @@ function love.keypressed(k)
     if game then game:clampCam() end
     return
   end
+  -- F12: a screenshot into the logs folder (beside the match logs), noted in the match log
+  if k == "f12" then
+    local name = os.date("shot_%Y-%m-%d_%H%M%S.png")
+    local log = state ~= "menu" and game and game.log
+    love.graphics.captureScreenshot(function(img)
+      local ok, data = pcall(function() return img:encode("png"):getString() end)
+      if not ok then return end
+      local dir = log and log.path and log.path:match("^(.*)/[^/]+$")
+      local f = dir and io.open(dir .. "/" .. name, "wb")
+      if f then f:write(data); f:close()
+      else love.filesystem.createDirectory("logs"); love.filesystem.write("logs/" .. name, data) end
+    end)
+    if log then log:event("screenshot " .. name) end
+    if game and state ~= "menu" and game.notice then game:notice("Screenshot saved: " .. name, 2) end
+    return
+  end
   if state == "menu" then
     if menu:keypressed(k) == "start" then startGame(menu:options()) end
   else

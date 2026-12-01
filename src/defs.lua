@@ -6,17 +6,17 @@
 local D = {}
 
 D.TILE = 32
-D.VERSION = "0.29.15"
+D.VERSION = "0.29.16"
 -- high-score season: every minor version (0.25, 0.26...) is a new season - the game changes a lot
 -- between them, so scores are only compared like for like
 D.SEASON = D.VERSION:match("^(%d+%.%d+)")
 -- each mode's own maturity (the package keeps one version for updates and score seasons)
 D.MODE_VERSIONS = {
   rts = { "1.0", "Ready: rich economy, Power Core tower, Defense and Garrison Towers, a real navy, Auto standing orders, nukes from level 5 up; tuned for ~12-minute games." },
-  arena = { "0.6", "Playable end to end; heroes and maps still being tuned." },
-  craft = { "0.8", "Close: races, heroes, maps and the computer opponent are in; first balance pass over a few hundred computer games done." },
+  arena = { "0.9", "Nearly there: heroes, lanes, jungle, callouts and the computer allies are in; final balance passes." },
+  craft = { "0.7", "Races, heroes, maps and the computer opponent are in; still being played and balanced." },
   coh = { "0.4", "Squads, leader skills, capture points and tickets - and War is Hell. Still being balanced." },
-  twin = { "0.6", "Playable: Annihilation where you steer only your Commander, twin-stick style, and the computer runs every base. Still being tuned." },
+  twin = { "0.8", "Annihilation where you steer only your Commander, twin-stick style, and the computer runs every base. Guns, orders and cards are in; tuning continues." },
 }
 D.MODE_NAMES = { rts = "Annihilation", arena = "Commander Arena", craft = "Commander Craft", coh = "Commander of Heroes", twin = "Commander Wars" }
 

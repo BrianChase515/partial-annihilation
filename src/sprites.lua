@@ -446,6 +446,20 @@ function S.draw(e, tr, tg, tb, alpha, shade, noShadow)
       end
     end
   end
+  -- aircraft: a team-coloured ring around them, so whose they are reads at a glance (their
+  -- pictures are small and fast, and grey-heavy)
+  if d.domain == "air" and not noShadow then
+    local rr = r * 1.18
+    local ra = 0.85 * alpha
+    lg.setLineWidth(2)
+    lg.setColor(0, 0, 0, 0.5 * alpha)
+    lg.circle("line", bx, by, rr + 1.5, 24)
+    lg.setColor(tr * ra, tg * ra, tb * ra, ra)
+    lg.circle("line", bx, by, rr, 24)
+    local fa = 0.16 * alpha
+    lg.setColor(tr * fa, tg * fa, tb * fa, fa)
+    lg.circle("fill", bx, by, rr, 24)
+  end
   drawPart(sp.body, bx, by, a, s, half, tr, tg, tb, alpha, shade)
   if sp.turret then drawPart(sp.turret, tx, ty, ta, s, half, tr, tg, tb, alpha, shade) end
   lg.pop()

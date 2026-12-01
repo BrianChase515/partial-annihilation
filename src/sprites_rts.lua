@@ -283,8 +283,10 @@ return function(DEFS, K)
       end,
       top = function()
         K.canopy(0.55, 0, 0.25, 0.22)
-        K.rgb(0.85, 0.88, 0.92, 0.22); K.circ("fill", 0.05, 0, 1.25)
-        K.rgb(0.2, 0.2, 0.24, 0.55); K.lw(0.08)
+        -- (faint, so the team colour underneath still reads)
+        K.rgb(0.85, 0.88, 0.92, 0.07); K.circ("fill", 0.05, 0, 1.25)
+        K.rgb(0.85, 0.88, 0.92, 0.25); K.lw(0.03); K.circ("line", 0.05, 0, 1.25)
+        K.rgb(0.2, 0.2, 0.24, 0.4); K.lw(0.06)
         lg.line(-1.15, -0.45, 1.25, 0.45); lg.line(-0.45, 1.15, 0.55, -1.15)
         K.col(K.STEEL_D); K.circ("fill", 0.05, 0, 0.12)
       end,
