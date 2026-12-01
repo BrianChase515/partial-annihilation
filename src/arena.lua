@@ -1042,8 +1042,10 @@ function A.commanderXP(w, e, amount, raw)
     local L = e.clevel
     -- every level: a little tougher and harder hitting
     -- (max health grows, but ranking up heals nothing - in every mode; going home is how you heal)
-    e.maxhp = math.floor(e.maxhp * 1.06)
-    mulMod(e, "dmg", 1.05)
+    -- (Commander Craft can take a share of this growth: its heroes fight next to armies)
+    local grow = (w.craft and require("src.craft").LEVEL_GROWTH) or 1
+    e.maxhp = math.floor(e.maxhp * (1 + 0.06 * grow))
+    mulMod(e, "dmg", 1 + 0.05 * grow)
     if e.mods.levelDmg then mulMod(e, "dmg", e.mods.levelDmg) end -- carries grow faster
     fx(w, "levelup", e.x, e.y, 46, 1.2)
     require("src.mods").onCommanderLevel(w, e)

@@ -10,7 +10,8 @@ local C = {}
 local CR = D.CRAFT
 local XPDBG = os.getenv("PA_XPDBG")
 
-C.XP_MUL = 1.9            -- hero experience per kill (scaled from the Arena's numbers)
+C.XP_MUL = tonumber(os.getenv("PA_XPMUL") or 1.5) -- hero experience per kill (scaled from the Arena's numbers; was 1.9: level 5 by 5:00)
+C.LEVEL_GROWTH = tonumber(os.getenv("PA_LVLGROW") or 0.5) -- share of the Arena's per-level weapon / health growth a Craft hero gets
 C.HERO_XP_RANGE = 1000
 C.MINE_TIME = 1.0         -- seconds a worker spends inside a gold mine
 C.MINE_CAP = 5            -- workers per mine per side: one goes inside at a time, so five keep a
@@ -99,12 +100,16 @@ function C.setup(w, opts)
     local x, y = (cp.x + 0.5) * w.T, (cp.y + 0.5) * w.T
     local comp = cp.kind == "big" and { "ogrelord", "gnoll", "gnoll", "gnollarcher", "gnollarcher" }
       or (cp.kind == "medium" and { "gnoll", "gnoll", "gnoll", "gnollarcher", "gnollarcher" } or { "gnoll", "gnoll", "gnollarcher" })
-    local camp = { x = x, y = y, units = {} }
+    local camp = { x = x, y = y, units = {}, kind = cp.kind or "small" }
+    local scale = C.CAMP_SCALE[camp.kind] or 1
     for i, key in ipairs(comp) do
       local a = i / #comp * math.pi * 2
       local u = w:spawn(key, 0, x + math.cos(a) * 46, y + math.sin(a) * 46)
       u.creepCamp = camp
       u.homeX, u.homeY = u.x, u.y
+      -- (camps differ in strength: the small ones a lone hero can take, the rest want an army)
+      u.campScale = scale
+      u.maxhp = math.floor(u.maxhp * (0.5 + 0.5 * scale)); u.hp = u.maxhp
       camp.units[#camp.units + 1] = u
     end
     st.camps[#st.camps + 1] = camp
@@ -434,6 +439,14 @@ local function isMelee(e) return e.def.melee or (e.mods and e.mods.melee) end
 -- 55-65% of all the damage in a game and buildings took ages to bring down (workers and
 -- heroes keep their own numbers; summons count as units)
 C.UNIT_DMG = tonumber(os.getenv("PA_UNITDMG") or 1.3)
+C.CREEP_DMG = tonumber(os.getenv("PA_CREEPDMG") or 1.0) -- (neutral creeps: their own dial)
+-- per camp size: damage x this, health x halfway to it (small 90%, medium 115%, big 130%)
+C.CAMP_SCALE = { small = tonumber(os.getenv("PA_CAMPSMALL") or 0.8), medium = tonumber(os.getenv("PA_CAMPMED") or 1.3), big = tonumber(os.getenv("PA_CAMPBIG") or 1.6) }
+-- creeps that give up a chase heal on the way home, and slowly at camp with no enemy near: a hero
+-- can't pull them out, shoot them as they walk back, and do it again
+C.CREEP_HOME_HEAL = 0.10 -- of max health a second, walking home
+C.CREEP_CAMP_HEAL = 0.02 -- at camp, nobody hostile within 600
+C.NO_CREEP_HEAL = os.getenv("PA_NOCREEPHEAL") -- (test harness: the old behaviour)
 -- Blacksmith / War Mill research: how much each level of Weapons and Armor is worth. It was
 -- +12% / -9% a level, far behind a hero's +15% a level (and his cards); now the late army keeps
 -- up. Workers - and so To Arms militia - don't get these: tools, not soldiers' kit
@@ -442,7 +455,8 @@ C.ARMOR_STEP = tonumber(os.getenv("PA_ARMOR") or 0.12)
 
 function C.damageMul(w, e, o)
   local m = 1
-  if e.key ~= "commander" and not e.def.worker and not e.def.building then m = m * C.UNIT_DMG end
+  if e.key ~= "commander" and not e.def.worker and not e.def.building and (e.team or 0) > 0 then m = m * C.UNIT_DMG
+  elseif (e.team or 0) == 0 and not e.def.building then m = m * C.CREEP_DMG * (e.campScale or 1) end
   local tm = w.teams[e.team]
   if e.key ~= "commander" and not e.def.building and not e.def.worker and tm and tm.weap then m = m * (1 + C.WEAP_STEP * tm.weap) end
   if e.mods and e.mods.craftDmg then m = m * e.mods.craftDmg end
@@ -1007,10 +1021,34 @@ local function hostileFighterNear(w, e, r)
   return best
 end
 
+local function creepRegen(w, dt)
+  for _, cp in ipairs(w.craft.camps or {}) do
+    local quiet
+    for _, u in ipairs(cp.units) do
+      if u.alive and u.hp < u.maxhp then
+        local away = U.dist2(u.x, u.y, u.homeX or u.x, u.homeY or u.y) > 60 * 60
+        if away and not u.chase and #u.orders == 0 then
+          u.hp = math.min(u.maxhp, u.hp + u.maxhp * C.CREEP_HOME_HEAL * dt)
+        elseif not away then
+          if quiet == nil then
+            quiet = true
+            w:query(cp.x, cp.y, 600, function(o)
+              if o.alive and o.team and o.team > 0 and not o.def.building and not o.dormant then quiet = false end
+            end)
+          end
+          if quiet then u.hp = math.min(u.maxhp, u.hp + u.maxhp * C.CREEP_CAMP_HEAL * dt) end
+        end
+      end
+    end
+  end
+end
+
 function C.update(w, dt)
   local st = w.craft
   if w.over then return end
   local t = w.time
+  st.creepT = (st.creepT or 0) - dt
+  if st.creepT <= 0 and not C.NO_CREEP_HEAL then st.creepT = 0.25; creepRegen(w, 0.25) end
   st.capT = (st.capT or 0) - dt
   if st.capT <= 0 then st.capT = 0.5; C.enforceMineCap(w) end
   st.armsT = (st.armsT or 0) - dt
