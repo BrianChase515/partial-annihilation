@@ -878,6 +878,7 @@ end
 
 function W:commanderXP(e, amount)
   if self.heroes then return ARENA.commanderXP(self, e, amount) end
+  if self.twin and e.twin then amount = amount * TWIN.xpMul(self, e) end
   e.cxp = (e.cxp or 0) + amount
   while (e.clevel or 0) < CMD.MAX_LEVEL and e.cxp >= CMD.THRESHOLDS[(e.clevel or 0) + 1] * ((self.rtsTune and self.rtsTune.cthr) or 1) do
     e.clevel = (e.clevel or 0) + 1
@@ -1578,7 +1579,8 @@ function W:damage(o, amount, attacker)
       if self.onCommanderEvent then self.onCommanderEvent(o, "Second Wind!") end
     end
     -- Emergency Recall: jump home when badly hurt
-    if o.hp > 0 and m.recall and o.hp < o.maxhp * 0.25 and self.time >= (o.recallReady or 0) then
+    -- (Commander Wars: Recall speeds up his flee instead - src/twin.lua)
+    if o.hp > 0 and m.recall and not o.twin and o.hp < o.maxhp * 0.25 and self.time >= (o.recallReady or 0) then
       o.recallReady = self.time + 120
       local tm = self.teams[o.team]
       self.effects[#self.effects + 1] = { kind = "levelup", x = o.x, y = o.y, t = 0, life = 0.8, size = 40 }

@@ -61,7 +61,7 @@ THREE GUNS
   R  Rockets   slow three-rocket salvo: buildings, tanks and ships. Light units slip it
 
 YOUR ARMY (over the radio - a few miss the call, some finish their fight first)
-  Who hears:  1-4 a group   5 a quarter   6 half (the side picks the groups best placed)   ` everyone
+  Who hears:  1-4 a group,  ` all groups (or the ALL switch on the army panel, top left)
   Hold Tab     the orders wheel (the game slows): Free to act, Guard me, Guard the base,
                Attack, Hunt their Commander, Raid their economy - a standing order for that group
   Alt          ping at the cursor: an enemy = attack it, one of ours = defend it, ground = move there
@@ -80,7 +80,21 @@ CONTROLLER (Xbox, PlayStation, Steam Deck)
 Esc: menu    F1: close this]]
 
 -- kills feed the army: this share of the victim's cost goes to the Commander's side
-TW.BOUNTY = { metal = 0.3, energy = 0.12 }
+TW.BOUNTY = { metal = 0.2, energy = 0.08 }
+
+-- catching up: a Commander two or more levels behind the strongest enemy Commander learns
+-- faster (+40% per level behind past the first), so one bad start doesn't decide the game -
+-- for you as much as for them
+function TW.xpMul(world, e)
+  local top = 0
+  for t = 1, world.np do
+    local c = world.teams[t].commander
+    if c and c.alive and world:hostile(t, e.team) then top = math.max(top, c.clevel or 0) end
+  end
+  local behind = top - (e.clevel or 0)
+  if behind >= 2 then return 1 + 0.4 * (behind - 1) end
+  return 1
+end
 
 ---------------------------------------------------------------------------
 -- Setup
@@ -344,7 +358,8 @@ function TW.updateCommander(world, e, dt)
     tw.fleeT = tw.fleeT - dt
     if tw.fleeT <= 0 then
       tw.fleeT = nil
-      tw.fleeCd = TW.FLEE.cooldown
+      tw.fleeCd = (e.mods and e.mods.recall) and TW.FLEE.cooldown / 2 or TW.FLEE.cooldown
+      tw.fleeMax = tw.fleeCd
       tw.flees = (tw.flees or 0) + 1
       world.effects[#world.effects + 1] = { kind = "boom", x = e.x, y = e.y, t = 0, life = 0.5, size = 40 }
       e.x, e.y = world:homeOf(e.team)
@@ -424,7 +439,7 @@ local function strength(world, team, x, y, r, hostile)
   world:query(x, y, r, function(o)
     if o.alive and o.team and o.def.weapon and (o.built or 1) >= 1 and not o.disarmed and not (o.twin and o.team == team) then
       local h = world:hostile(o.team, team)
-      local v = o.key == "commander" and 900 * o.hp / o.maxhp or ((o.def.cost and o.def.cost.metal) or 100) * (o.def.building and 1.5 or 1)
+      local v = o.key == "commander" and 600 * o.hp / o.maxhp or ((o.def.cost and o.def.cost.metal) or 100) * (o.def.building and 1.5 or 1)
       if h == hostile then s = s + v end
     end
   end)
@@ -567,7 +582,7 @@ function TW.botThink(world, e, dt)
       local sp = world:speedOf(tgt)
       vx, vy = math.cos(a) * sp, math.sin(a) * sp
     end
-    local tt = d / w.speed * (0.45 + 0.055 * b.level)
+    local tt = d / w.speed * (0.45 + 0.055 * b.level) * (b.leadJ or 1)
     ctl.ax = tgt.x + vx * tt + b.errX
     ctl.ay = tgt.y + vy * tt + b.errY
     ctl.fire = d <= w.range * 1.02 and not (w.targets.air and tgt.def.domain ~= "air") and not (w.targets.land and tgt.def.domain == "air")
@@ -596,8 +611,8 @@ function TW.botThink(world, e, dt)
   local support = strength(world, e.team, e.x, e.y, 450, false) + 700 * hpf
   -- retreat: hurt, bleeding fast, or something here kills him in seconds; back when whole
   local cautious = 0.03 * (b.level - 5)
-  if not b.retreat and (hpf < 0.4 + cautious or (hpf < 0.75 and (killT < 9 or lost > 0.28)) or (killT < 5 and danger > support)
-    or (killT < 9 and danger > support * 1.3 + 400)) then -- (outgunned out there: leave while still healthy)
+  if not b.retreat and (hpf < 0.35 + cautious or (hpf < 0.65 and (killT < 7 or lost > 0.32)) or (killT < 4 and danger > support)
+    or (killT < 7 and danger > support * 1.5 + 500)) then -- (outgunned out there: leave while still healthy)
     b.retreat = true
     tw.retreats = (tw.retreats or 0) + 1
     -- where to: home if it's quiet there, else the safest place nearby (the AI's own choice)
@@ -646,7 +661,7 @@ function TW.botThink(world, e, dt)
     -- healthy and nothing to do: go hunting - the nearest thing of theirs he knows about that
     -- isn't under towers or guarded by more than he can take (expansions, stragglers, scouts)
     b.hunt = nil
-    if hpf > 0.85 and ai and ai.enemyUnits and world.time > 60 then
+    if hpf > 0.7 and ai and ai.enemyUnits and world.time > 45 then
       local units, blds = ai:enemyUnits()
       local best, bd
       local function consider(o)
@@ -680,7 +695,8 @@ function TW.botThink(world, e, dt)
         local ok = true
         if o.key == "commander" then
           -- a duel only when he's the stronger, or has the backing
-          if power(e) >= power(o) * 0.9 or support > danger * 1.3 then s = s - 260 else s = s + 150 end
+          -- (a duel when he's close to even, or has the backing: he's the enemy's hero too)
+          if power(e) >= power(o) * (0.95 - 0.04 * b.level) or support > danger * 1.1 then s = s - 300 else s = s + 120 end
         end
         if o.def.domain == "air" then s = s - 140 end
         if o.def.weapon then s = s - 80 end
@@ -704,8 +720,11 @@ function TW.botThink(world, e, dt)
   end
   if b.backOut and world.time > b.backOut and towersHere == 0 and hpf > 0.6 then b.retreat, b.backOut = false, nil end
   b.tgt = tgt
-  b.errX = (math.random() - 0.5) * (11 - b.level) * 3
-  b.errY = (math.random() - 0.5) * (11 - b.level) * 3
+  -- (his aim wanders: a fresh error every think, bigger at low levels, and he misjudges how far
+  -- to lead a moving target - so a Commander who keeps moving is hard for him to pin down)
+  local ea, er = math.random() * math.pi * 2, math.sqrt(math.random()) * (16 + (10 - b.level) * 3.5)
+  b.errX, b.errY = math.cos(ea) * er, math.sin(ea) * er
+  b.leadJ = 0.55 + math.random() * (0.35 + 0.03 * b.level)
   if tgt then
     local want = pickWeapon(tgt)
     if want ~= tw.weapon then ctl.weapon = want end
@@ -849,11 +868,10 @@ function TW.assignGroups(ai)
   ai.groupValue = sums
 end
 
--- who hears an order: a group, or (a quarter, half, all) the groups best placed for it
-TW.SELECT = { "all", "half", "quarter", 1, 2, 3, 4 }
+-- who hears an order: one group, or all of them
+TW.SELECT = { "all", 1, 2, 3, 4 }
 function TW.selLabel(sel)
-  if sel == "all" then return "Whole army" elseif sel == "half" then return "Half (best two groups)"
-  elseif sel == "quarter" then return "A quarter (best group)" end
+  if sel == "all" then return "All groups" end
   return "Group " .. sel
 end
 
@@ -863,46 +881,13 @@ local function canReach(w, u, x, y)
   return w.map:canReach(layer, u.x, u.y, x, y, 260)
 end
 
-local function suits(u, kind, tgt)
-  local s = 1
-  if kind == "attack" and tgt then
-    local wp = u.def.weapon
-    if tgt.def.domain == "air" then s = (wp and D.canHit(wp, "air")) and 2 or 0.1
-    elseif tgt.def.building then s = (u.key == "artillery" or u.key == "battleship" or u.key == "bomber") and 1.8 or 1
-    elseif not (wp and D.canHit(wp, tgt.def.domain or "land")) then s = 0.1 end
-  end
-  return s
-end
-
 -- the units an order goes to
 function TW.recipients(ai, sel, kind, x, y, tgt)
   local w = ai.world
   local all = armyOf(ai, function(u) return u.twinGroup ~= nil and canReach(w, u, x, y) end)
   if sel == "all" then return all end
-  if type(sel) == "number" then
-    local out = {}
-    for _, u in ipairs(all) do if u.twinGroup == sel then out[#out + 1] = u end end
-    return out
-  end
-  -- the side picks the groups that suit the job: near it, the right guns, and not the one
-  -- holding home when home is under attack
-  local tm = w.teams[ai.team]
-  local homeHot = strength(w, ai.team, tm.startX, tm.startY, 600, true) > 0
-  local score = {}
-  for g = 1, TW.GROUPS do score[g] = 0 end
-  for _, u in ipairs(all) do
-    local d = U.dist(u.x, u.y, x, y)
-    local sc = value(u) * suits(u, kind, tgt) / (1 + d / 900)
-    if homeHot and kind ~= "defend" and U.dist2(u.x, u.y, tm.startX, tm.startY) < 600 * 600 then sc = sc * 0.3 end
-    score[u.twinGroup] = score[u.twinGroup] + sc
-  end
-  local order = {}
-  for g = 1, TW.GROUPS do order[g] = g end
-  table.sort(order, function(a, b) return score[a] > score[b] end)
-  local take = { [order[1]] = true }
-  if sel == "half" then take[order[2]] = true end
   local out = {}
-  for _, u in ipairs(all) do if take[u.twinGroup] then out[#out + 1] = u end end
+  for _, u in ipairs(all) do if u.twinGroup == sel then out[#out + 1] = u end end
   return out
 end
 
@@ -1028,7 +1013,7 @@ TW.FLEE = { charge = 1.0, cooldown = 120 }
 function TW.flee(world, e)
   local tw = e.twin
   if not e.alive or (tw.fleeCd or 0) > 0 or tw.fleeT then return false end
-  tw.fleeT = TW.FLEE.charge
+  tw.fleeT = (e.mods and e.mods.recall) and 0.25 or TW.FLEE.charge
   world.effects[#world.effects + 1] = { kind = "levelup", x = e.x, y = e.y, t = 0, life = TW.FLEE.charge, size = 34 }
   return true
 end
@@ -1036,7 +1021,7 @@ end
 ---------------------------------------------------------------------------
 -- Standing orders: what a group does until told otherwise, picked from the orders wheel (hold
 -- Tab, or hold Y on a controller; the game slows while it's open). They go to whoever is set
--- to hear orders (1-4, a quarter, half, all), and over the radio like pings: not everyone gets
+-- to hear orders (a group 1-4, or all of them), and over the radio like pings: not everyone gets
 -- the word at once
 
 TW.DOCTRINES = {
@@ -1054,10 +1039,7 @@ for _, d in ipairs(TW.DOCTRINES) do TW.DOC[d.key] = d end
 function TW.pickGroups(ai, sel, kind, x, y, tgt)
   local set = {}
   if sel == "all" then for g = 1, TW.GROUPS do set[g] = true end; return set end
-  if type(sel) == "number" then set[sel] = true; return set end
-  local list = TW.recipients(ai, sel, kind, x, y, tgt)
-  for _, u in ipairs(list) do set[u.twinGroup] = true end
-  if not next(set) then set[1] = true end
+  set[sel] = true
   return set
 end
 
@@ -1336,9 +1318,10 @@ end
 local PASS = { escape = true, f1 = true, f2 = true, f3 = true, f4 = true, f5 = true, f6 = true, f7 = true, f8 = true,
   f9 = true, f10 = true, f11 = true, f12 = true, pause = true, ["="] = true, ["-"] = true, ["+"] = true, kp_plus = true, kp_minus = true }
 
-local SELKEY = { ["`"] = "all", ["1"] = 1, ["2"] = 2, ["3"] = 3, ["4"] = 4, ["5"] = "quarter", ["6"] = "half" }
+local SELKEY = { ["`"] = "all", ["1"] = 1, ["2"] = 2, ["3"] = 3, ["4"] = 4 }
 
 function TW.select(game, sel)
+  if type(sel) == "number" then game.twinLastGroup = sel end
   game.twinSel = sel
   game:notice("Orders go to: " .. TW.selLabel(sel), 1.2)
 end
@@ -1705,7 +1688,7 @@ TW.DOCCOL = DOCCOL
 local function panelRows(game)
   local UI = require("src.ui")
   local x, y, w = 8, UI.TOP_H + 8, 236
-  local rows = { header = { x = x, y = y, w = w, h = 40 } }
+  local rows = { header = { x = x, y = y, w = w, h = 40 }, all = { x = x + w - 84, y = y + 7, w = 76, h = 28 } }
   for g = 1, TW.GROUPS do rows[g] = { x = x, y = y + 44 + (g - 1) * 54, w = w, h = 50, g = g } end
   rows.rect = { x = x, y = y, w = w, h = 44 + TW.GROUPS * 54 }
   return rows
@@ -1747,7 +1730,10 @@ function TW.panelClick(game, x, y)
   if not alive(game) then return false end
   local rows = panelRows(game)
   if not inside(rows.rect, x, y) then return false end
-  if inside(rows.header, x, y) then TW.select(game, "all") end
+  -- the All toggle: on = every group hears you; off = back to the group you had before
+  if inside(rows.all, x, y) then
+    if (game.twinSel or "all") == "all" then TW.select(game, game.twinLastGroup or 1) else TW.select(game, "all") end
+  end
   for g = 1, TW.GROUPS do if inside(rows[g], x, y) then TW.select(game, g) end end
   return true
 end
@@ -1781,13 +1767,26 @@ function TW.drawArmyPanel(game)
   lg.rectangle("line", rr.x, rr.y, rr.w, rr.h, 6)
   -- header: who hears your orders now
   local hd = rows.header
-  local hov = inside(hd, mx, my)
   lg.setFont(font(13))
   lg.setColor(0.95, 0.85, 0.5)
   lg.print("YOUR ARMY", hd.x + 10, hd.y + 6)
   lg.setFont(font(11))
-  lg.setColor(hov and 1 or 0.75, hov and 1 or 0.8, hov and 1 or 0.88)
+  lg.setColor(0.75, 0.8, 0.88)
   lg.print("Orders go to: " .. TW.selLabel(sel), hd.x + 10, hd.y + 23)
+  -- the All toggle (a switch you can see, not just the ` key)
+  local ab = rows.all
+  local on = sel == "all"
+  local aov = inside(ab, mx, my)
+  if on then lg.setColor(0.55, 0.45, 0.12, 0.95) else lg.setColor(aov and 0.16 or 0.1, aov and 0.19 or 0.12, aov and 0.24 or 0.16, 0.95) end
+  lg.rectangle("fill", ab.x, ab.y, ab.w, ab.h, 5)
+  lg.setColor(1, 0.85, 0.35, on and 1 or (aov and 0.8 or 0.45))
+  lg.setLineWidth(on and 2 or 1)
+  lg.rectangle("line", ab.x + 0.5, ab.y + 0.5, ab.w - 1, ab.h - 1, 5)
+  lg.setLineWidth(1)
+  lg.rectangle(on and "fill" or "line", ab.x + 8, ab.y + 8, 12, 12, 2)
+  lg.setFont(font(13))
+  lg.setColor(1, 1, 1, on and 1 or 0.8)
+  lg.print("ALL", ab.x + 28, ab.y + 6)
   local tip
   for g = 1, TW.GROUPS do
     local r = rows[g]
@@ -1835,7 +1834,7 @@ function TW.drawArmyPanel(game)
         g, TW.DOC[d].name, s.have, s.n, s.errand > 0 and string.format(", %d on a ping", s.errand) or "", g)
     end
   end
-  if hov then tip = "Who hears your orders: " .. TW.selLabel(sel) .. ".\nClick here for the whole army (or press `); 1-4 pick a group, 5 a quarter and 6 half (the side picks the groups best placed for the job)." end
+  if inside(rows.all, mx, my) then tip = "All groups: " .. (sel == "all" and "ON - every group hears your orders. Click to go back to one group." or "off. Click so every group hears your orders.") .. "\n\nOr press ` for all, 1-4 for one group." end
   if tip then
     local tw = 300
     lg.setFont(font(12))
@@ -2029,7 +2028,7 @@ function TW.drawHUD(game, L)
   local fx2 = dx + dashW + gap
   local fcd = tw and tw.fleeCd or 0
   tile(fx2, "FLEE", "F", fcd <= 0 and not (tw and tw.fleeT), (tw and tw.fleeT) and "JUMPING" or (fcd <= 0 and "READY" or string.format("%d:%02d", math.floor(fcd / 60), math.floor(fcd % 60))),
-    1 - fcd / TW.FLEE.cooldown, { 0.7, 1, 0.6 })
+    1 - fcd / ((tw and tw.fleeMax) or TW.FLEE.cooldown), { 0.7, 1, 0.6 })
   local nx = fx2 + dashW + gap
   local n = w:nukesReady(c)
   local nlabel, nfrac

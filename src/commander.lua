@@ -58,13 +58,31 @@ C.upgrades = {
 C.byKey = {}
 for _, u in ipairs(C.upgrades) do C.byKey[u.key] = u end
 
+-- Commander Wars: he doesn't build, only his drop pod heals him and his side runs its own
+-- economy, so those cards aren't offered; others read (or work) a little differently there
+C.TWIN_SKIP = { engineer = true, nanolathe = true, regen = true, storage = true }
+C.TWIN_DESC = {
+  cannon = "+60% damage with all three guns.",
+  loader = "All three guns fire 50% faster.",
+  barrel = "+35% range with all three guns.",
+  splash = "Cannon shells and rockets explode wider, hitting everything nearby.",
+  flakmount = "Cannon and Rockets hit aircraft too.",
+  recall = "Flee recharges twice as fast (1 minute) and the jump home is almost instant.",
+  salvage = "Anything he destroys refunds another 40% of its metal cost to your side.",
+}
+
 -- Two random upgrades the Commander doesn't have yet
 function C.offer(rng, e)
   local pool = {}
   for _, u in ipairs(C.upgrades) do
-    -- (Commander Wars: he doesn't build, so the building upgrades aren't offered)
-    -- (and only his drop pod heals him there, so no Nano Regeneration either)
-    if not e.taken[u.key] and not (e.twin and (u.key == "engineer" or u.key == "nanolathe" or u.key == "regen")) then pool[#pool + 1] = u end
+    if not e.taken[u.key] and not (e.twin and C.TWIN_SKIP[u.key]) then
+      if e.twin and C.TWIN_DESC[u.key] then
+        -- (the same card with this mode's wording)
+        pool[#pool + 1] = setmetatable({ desc = C.TWIN_DESC[u.key] }, { __index = u })
+      else
+        pool[#pool + 1] = u
+      end
+    end
   end
   local out = {}
   for _ = 1, math.min(2, #pool) do
