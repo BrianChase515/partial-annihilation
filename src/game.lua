@@ -2700,6 +2700,9 @@ function G:selectAllArmy()
   -- (not the ones fleeing or powered down for repairs: they'd be dragged back into the fight unarmed)
   local world = self.world
   local list = world:teamEntities(1, function(e)
+    -- (Craft workers carry tools that count as a weapon: they're never army - except armed
+    -- To Arms militia while the call is on)
+    if e.def.worker and not (e.militia and e.militia.armed and not e.militia.disarming) then return false end
     return not e.def.building and e.def.weapon and e.key ~= "commander" and not e.disarmed and not world:isFleeing(e)
   end)
   self:select(list)
