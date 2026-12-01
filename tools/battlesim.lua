@@ -275,6 +275,11 @@ local function campFight(class, seed, kind, heroLevel)
     local tm = w.teams[1]
     print("DBG", class, "campdist", math.floor(U.dist(camp.x, camp.y, tm.startX or 0, tm.startY or 0)), "atBase", tostring(h.atBase), "regen", h.def.regen, "maxhp", h.maxhp, "armor", h.def.armor, h.mods and h.mods.hp)
   end
+  if os.getenv("BS_WHY") then
+    local sk = {}
+    for _, v in pairs(h.skills or {}) do sk[#sk + 1] = type(v) == "table" and tostring(v.key or v.id or "?") or tostring(v) end
+    print("WHY", class, table.concat(sk, ","), h.alive and (left <= 0 and "won" or "timeout") or "died", math.floor(w.time - t0))
+  end
   return { win = h.alive and left <= 0, hp = h.alive and h.hp / h.maxhp or 0, t = w.time - t0, campLeft = left / creepHp0 }
 end
 

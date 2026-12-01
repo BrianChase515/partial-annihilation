@@ -1459,8 +1459,9 @@ function W:fire(e, o, wov)
     local r = self:rangeOf(e)
     local others = {}
     self:query(e.x, e.y, r, function(x)
-      if x ~= o and x.alive and self:hostile(x.team, e.team) and D.canHit(w, x.def.domain)
-        and U.dist(e.x, e.y, x.x, x.y) <= r and not (x.fadeUntil and x.fadeUntil > self.time) then
+      -- (the same rule as picking any target: never a gold mine, a neutral, a dormant camp...)
+      if x ~= o and self:canTarget(e, x) and not x.inMine and (not x.def.building or o.def.building)
+        and U.dist(e.x, e.y, x.x, x.y) <= r then
         others[#others + 1] = x
       end
     end)
@@ -1750,6 +1751,13 @@ function W:updateWeapon(e, dt, focus)
   local tgt = nil
   if e.holdFire then return end
   local o1 = e.orders and e.orders[1]
+  -- Commander Craft: a worker at a job (gold, wood, building, repairs) sticks to it rather than
+  -- swinging at whatever walks past; To Arms militia and workers told to attack still fight
+  if self.craft and e.def.worker and not e.militia and o1
+    and o1.type ~= "attack" and o1.type ~= "amove" and o1.type ~= "patrol" then
+    e.autoTarget = nil
+    return
+  end
   if focus and focus.alive and (self:canTarget(e, focus) or self:canDeny(e, focus)
     or (o1 and o1.deny and o1.target == focus and self:canShootOwnCreep(e, focus))) and self:inRange(e, focus)
     and (focus.team == nil or not self:hostile(focus.team, e.team) or self:spotted(e, focus)) then
@@ -2004,7 +2012,11 @@ function W:updateUnit(e, dt)
     elseif e.def.weapon then
       local t = e.chase
       if t and (not t.alive or U.dist(e.homeX, e.homeY, t.x, t.y) > self:lookOf(e) + 220 or (t.smoked and not self:canTarget(e, t))) then t = nil end
-      if not t and e.retaliate and e.retaliate.alive and self:canTarget(e, e.retaliate) then t = e.retaliate end
+      if not t and e.retaliate and e.retaliate.alive and self:canTarget(e, e.retaliate) then
+        t = e.retaliate
+        -- neutral creeps past their leash keep walking home instead of turning on each new hit
+        if e.creepCamp and U.dist(e.homeX, e.homeY, t.x, t.y) > self:lookOf(e) + 220 then t = nil end
+      end
       e.retaliate = nil
       if not t then
         e.idleScan = (e.idleScan or 0) - dt

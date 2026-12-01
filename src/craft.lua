@@ -1027,7 +1027,11 @@ local function creepRegen(w, dt)
     for _, u in ipairs(cp.units) do
       if u.alive and u.hp < u.maxhp then
         local away = U.dist2(u.x, u.y, u.homeX or u.x, u.homeY or u.y) > 60 * 60
-        if away and not u.chase and #u.orders == 0 then
+        -- (never while it's still in a fight: hit or shooting in the last 4 s. A creep pulled
+        -- far from camp used to turn on each new hit, give up, heal walking off, and repeat -
+        -- topping itself back up in the middle of your base)
+        local fighting = (u.lastHit and w.time - u.lastHit < 4) or (u.fireT and w.time - u.fireT < 4)
+        if away and not u.chase and #u.orders == 0 and not fighting then
           u.hp = math.min(u.maxhp, u.hp + u.maxhp * C.CREEP_HOME_HEAL * dt)
         elseif not away then
           if quiet == nil then
