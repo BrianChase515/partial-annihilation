@@ -42,7 +42,22 @@ local function fx(w, kind, x, y, size, life, extra)
   return e
 end
 
-local function hostiles(w, src, x, y, r, includeBuildings)
+-- Commander Craft has crowds the Arena never sees (the skills were tuned for lanes of a few
+-- creeps): there, a skill that catches more than CROWD_FULL units deals each of them less, so
+-- the total grows only with the square root of the crowd (9 units: 67% each, 16: 50%, 25: 40%).
+-- Heroes always take the full damage. Set per skill use, for the hits that land this tick
+A.CROWD_FULL = 4
+A.CROWD_ON = os.getenv("PA_CROWD") == "1" -- (off: in tests it didn't help - one cast rarely catches more than 6-8)
+A.CRAFT_VS_UNITS = tonumber(os.getenv("PA_VSUNITS") or "")
+local function setCrowd(w, list)
+  if not w.craft then return end
+  local n = 0
+  for _, o in ipairs(list) do if o.key ~= "commander" and not o.def.building then n = n + 1 end end
+  w.crowdMul = n > A.CROWD_FULL and math.sqrt(A.CROWD_FULL / n) or nil
+  w.crowdT = w.time
+end
+
+local function hostilesRaw(w, src, x, y, r, includeBuildings)
   local out = {}
   w:query(x, y, r + 40, function(o)
     if o.alive and not o.dormant and not o.neutral and w:hostile(o.team, src.team)
@@ -52,7 +67,14 @@ local function hostiles(w, src, x, y, r, includeBuildings)
   end)
   return out
 end
-A.hostiles = hostiles
+-- (skills use this one: it also sets the crowd falloff for the hits that follow; the AI's
+-- target counting uses the plain one, so looking never changes damage)
+local function hostiles(w, src, x, y, r, includeBuildings)
+  local out = hostilesRaw(w, src, x, y, r, includeBuildings)
+  setCrowd(w, out)
+  return out
+end
+A.hostiles = hostilesRaw
 
 local function friends(w, src, x, y, r)
   local out = {}
@@ -67,7 +89,13 @@ local function skillDmg(c, base) return base * ((c.mods and c.mods.skillDmg) or 
 -- damage that respects structure protection; buildings take a fraction
 local function hit(w, src, o, dmg, bldMul)
   if o.def.building then dmg = dmg * (bldMul or 0.35) end
+  if w.craft and o.key ~= "commander" and not o.def.building and not o.neutral and o.team and o.team > 0 then
+    if A.CRAFT_VS_UNITS then dmg = dmg * A.CRAFT_VS_UNITS end
+    if A.CROWD_ON and w.crowdMul and w.crowdT == w.time then dmg = dmg * w.crowdMul end
+  end
+  w.skillHitting = true -- (tells W:damage's listeners this was a skill, not a weapon)
   w:damage(o, dmg, src)
+  w.skillHitting = nil
 end
 
 local function area(w, src, x, y, r, dmg, opts)
@@ -83,6 +111,7 @@ local function area(w, src, x, y, r, dmg, opts)
       end
     end
   end
+  w.crowdMul = nil -- (this skill's hits are done)
   return #list
 end
 A.area = area
@@ -90,16 +119,20 @@ A.area = area
 local function lineHit(w, src, tx, ty, len, width, dmg, color)
   local dx, dy = U.norm(tx - src.x, ty - src.y)
   local ex, ey = src.x + dx * len, src.y + dy * len
+  local list = {}
   w:query((src.x + ex) / 2, (src.y + ey) / 2, len / 2 + width + 40, function(o)
     if o.alive and not o.neutral and w:hostile(o.team, src.team) and o.def.domain ~= "air" then
       local vx, vy = o.x - src.x, o.y - src.y
       local t = vx * dx + vy * dy
       if t >= 0 and t <= len then
         local px, py = src.x + dx * t, src.y + dy * t
-        if U.dist(px, py, o.x, o.y) <= width + o.def.radius then hit(w, src, o, dmg, 0.3) end
+        if U.dist(px, py, o.x, o.y) <= width + o.def.radius then list[#list + 1] = o end
       end
     end
   end)
+  setCrowd(w, list)
+  for _, o in ipairs(list) do if o.alive then hit(w, src, o, dmg, 0.3) end end
+  w.crowdMul = nil
   fx(w, "beam", src.x, src.y, width, 0.35, { x2 = ex, y2 = ey, color = color })
 end
 

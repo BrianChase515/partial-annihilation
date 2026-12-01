@@ -617,10 +617,34 @@ local function call(w, e, hall)
   goToHall(w, e, hall)
 end
 
+-- every other one takes a sling instead of a blade: heroes outrun workers and kite them, and an
+-- all-melee militia never lands a blow on one. The sling is the worker's own kind (a proxy over
+-- its unit type: same picture and stats, a ranged weapon that also reaches flyers)
+C.ARMS_SLING_EVERY = tonumber(os.getenv("PA_SLING") or 2) -- (test harness: PA_SLING=999 for all blades)
+local slingDefs = setmetatable({}, { __mode = "k" })
+local function slingDef(base)
+  local d = slingDefs[base]
+  if not d then
+    local wp = {}
+    for k, v in pairs(base.weapon) do wp[k] = v end -- (every field the engine filled in: minRange, splash...)
+    wp.range, wp.reload, wp.speed, wp.targets = 240, 1.4, 650, { land = true, sea = true, air = true }
+    d = setmetatable({ melee = false, sling = true, weapon = wp }, { __index = base })
+    slingDefs[base] = d
+  end
+  return d
+end
+
 local function equip(e)
   local m = e.militia
   if not m or m.armed then return end
   m.armed = true
+  -- (the hall hands them out in turn: blade, sling, blade, sling...)
+  local h = m.hall
+  h.armsIssued = (h.armsIssued or 0) + 1
+  if h.armsIssued % C.ARMS_SLING_EVERY == 0 and e.def.weapon then
+    m.baseDef, m.sling = e.def, true
+    e.def = slingDef(e.def)
+  end
   e.mods = e.mods or {}
   e.mods.craftDmg = (e.mods.craftDmg or 1) * C.ARMS_DMG
   e.mods.armor = (e.mods.armor or 1) * C.ARMS_ARMOR
@@ -631,6 +655,7 @@ local function stand(w, e)
   local m = e.militia
   if not m then return end
   e.militia = nil
+  if m.baseDef then e.def = m.baseDef end
   if m.armed and e.mods then
     e.mods.craftDmg = (e.mods.craftDmg or C.ARMS_DMG) / C.ARMS_DMG
     e.mods.armor = (e.mods.armor or C.ARMS_ARMOR) / C.ARMS_ARMOR
@@ -667,6 +692,13 @@ function C.toArms(w, hall)
         end
       end
     end
+  end
+  -- (nobody answered - every worker near it belongs to another hall, or there are none: no call,
+  -- no horn. Workers coming out of the mine count as answering)
+  local pending = false
+  if n == 0 and not hall.armsOn then
+    for _, e in ipairs(w.entities) do if e.armsCall == hall then pending = true; break end end
+    if not pending then return 0 end
   end
   local fresh = not hall.armsOn
   hall.armsOn, hall.armsQuiet = true, 0

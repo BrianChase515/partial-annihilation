@@ -36,7 +36,15 @@ function CU.drawOver(world, cam, list)
       elseif m.armed then lg.setColor(1, 0.3, 0.2, 0.75 + 0.2 * math.sin(tt * 6))
       else lg.setColor(1, 0.8, 0.25, 0.6 + 0.3 * math.sin(tt * 10)) end
       lg.circle("line", e.x, e.y, (e.def.radius or 8) + 4)
-      if m.armed then
+      if m.armed and m.sling then
+        -- a sling: a leather strap swung overhead, a stone in its pouch
+        local a = tt * 9 + (e.id or 0)
+        local px, py = e.x + 7 + math.cos(a) * 7, e.y - 20 + math.sin(a) * 4
+        lg.setColor(0.6, 0.42, 0.22)
+        lg.line(e.x + 5, e.y - 12, px, py)
+        lg.setColor(0.78, 0.76, 0.72)
+        lg.circle("fill", px, py, 2.2)
+      elseif m.armed then
         lg.setColor(0.9, 0.92, 1)
         lg.line(e.x + 6, e.y - 16, e.x + 12, e.y - 26)
         lg.setColor(0.6, 0.4, 0.2)
@@ -260,7 +268,7 @@ CU.ORDERS = {
   { "flee", "Flee", "F", "A selected hero flees to your hall (+50% speed) and heals there. Only heroes flee: units fight on, and lost ones are rebuilt." },
   { "army", "Army", "Ctrl+A", "Select every fighting unit (not workers)." },
   { "builder", "Worker", "Tab", "Jump to the next idle worker. Shift+Q trains one at your hall from anywhere." },
-  { "arms", "To Arms", "J", "To Arms: the workers of the selected town hall (or the one nearest the middle of the screen) drop their jobs and run to the hall to trade their tools for weapons and armor - double damage and half the damage taken, against their usual work gear - then fight anything near that hall (gold ring: arming up, red: armed). Each worker answers its nearest hall, so with two halls each calls its own crew. Press again for Back to Work: they go back to the hall to disarm (grey), then to the job they left; they also stand down on their own once the hall has been quiet for 12 s." },
+  { "arms", "To Arms", "J", "To Arms: the workers of the selected town hall (or the one nearest the middle of the screen) drop their jobs and run to the hall to trade their tools for weapons and armor - double damage and half the damage taken, against their usual work gear. Half take blades, half take slings (range 240, hit flyers, and keep their distance), so a hero can't simply outrun them all. Then they fight anything near that hall (gold ring: arming up, red: armed). Each worker answers its nearest hall, so with two halls each calls its own crew. Press again for Back to Work: they go back to the hall to disarm (grey), then to the job they left; they also stand down on their own once the hall has been quiet for 12 s." },
   { "cmd", "Hero", "C", "Several heroes selected: switch which one Q W E R control (the selection stays). Otherwise: jump to your next hero. Shift+C always jumps." },
   { "follow", "Follow", "L", "Camera follows the selection." },
   { "help", "Help", "F1", "All controls and tips." },
@@ -339,7 +347,7 @@ Economy
   Workers (Peasants / Peons): right-click a GOLD MINE to mine (one worker inside at a time, 5 per mine at most),
   right-click a TREE to chop wood. They carry it to your hall (wood also to a Lumber Mill / War Mill).
   New workers start gathering by themselves. Tab = next idle worker, Shift+Q = train a worker from anywhere.
-  J = To Arms: the hall's workers run to it to arm up (double damage, half damage taken), then fight near it;
+  J = To Arms: the hall's workers run to it to arm up (double damage, half damage taken; half get slings), then fight near it;
   J again sends them back to the hall to disarm, then to work. Each worker answers its nearest hall. Mines run dry: the middle mine is the big one,
   guarded by creeps - kill them for gold and hero experience.
   Everything is paid in full when you order it (right-click a queued unit to cancel and get it back).

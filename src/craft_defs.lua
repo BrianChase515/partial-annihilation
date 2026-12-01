@@ -33,7 +33,7 @@ return function(D)
     buildPower = 10, buildRange = 100, melee = true,
     weapon = { damage = 8, range = 55, reload = 1.2, speed = 900, targets = LAND },
     cost = { gold = 75, wood = 0, food = 1, work = 120 }, xp = 15,
-    desc = "Mines gold, chops wood and builds. Right-click a gold mine or a tree to gather. To Arms (J): the workers arm up at their nearest town hall (double damage, half damage taken) and fight near it." })
+    desc = "Mines gold, chops wood and builds. Right-click a gold mine or a tree to gather. To Arms (J): the workers arm up at their nearest town hall (double damage, half damage taken; half get slings) and fight near it." })
   U.footman = unit({ name = "Footman", short = "F", radius = 10, hp = 620, speed = 74, sight = 280, melee = true, armor = 0.85,
     weapon = { damage = 14, range = 65, reload = 1.1, speed = 900, targets = LAND },
     cost = { gold = 135, wood = 0, food = 2, work = 160 }, xp = 30,
@@ -108,7 +108,7 @@ return function(D)
     buildPower = 10, buildRange = 100, melee = true,
     weapon = { damage = 9, range = 55, reload = 1.2, speed = 900, targets = LAND },
     cost = { gold = 75, wood = 0, food = 1, work = 120 }, xp = 15,
-    desc = "Mines gold, chops wood and builds. Right-click a gold mine or a tree to gather. To Arms (J): the workers arm up at their nearest town hall (double damage, half damage taken) and fight near it." })
+    desc = "Mines gold, chops wood and builds. Right-click a gold mine or a tree to gather. To Arms (J): the workers arm up at their nearest town hall (double damage, half damage taken; half get slings) and fight near it." })
   U.grunt = unit({ name = "Grunt", short = "G", radius = 11, hp = 760, speed = 72, sight = 280, melee = true, armor = 0.9,
     weapon = { damage = 18, range = 65, reload = 1.2, speed = 900, targets = LAND },
     cost = { gold = 170, wood = 0, food = 3, work = 190 }, xp = 40,

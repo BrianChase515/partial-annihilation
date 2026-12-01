@@ -1789,7 +1789,8 @@ end
 
 function W:canKite(e, o)
   if not e.def.weapon or e.def.building or e.creep or e.neutral or e.passive or e.disarmed or e.holdFire then return false end
-  if e.def.domain == "air" or e.def.weapon.bomb or e.def.worker or e.stunUntil and self.time < e.stunUntil then return false end
+  -- (workers never kite - except a Craft militia slinger, who keeps his distance like any ranged unit)
+  if e.def.domain == "air" or e.def.weapon.bomb or (e.def.worker and not e.def.sling) or e.stunUntil and self.time < e.stunUntil then return false end
   local m = self:modsOf(e)
   if m.melee or e.def.melee then return false end
   if o and not KITE_ORDERS[o.type] then return false end
