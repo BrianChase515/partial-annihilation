@@ -132,6 +132,18 @@ function G.new(opts)
     if toWood > 0 then parts[#parts + 1] = toWood .. " to wood" end
     self:notice(string.format("Gold mine full (%d workers): %s", C.MINE_CAP, table.concat(parts, ", ")), 2.5)
   end
+  -- To Arms is loud on purpose: a war horn for either side's call (yours, and theirs where you
+  -- can hear it), a notice for theirs, battle music while any call is on, and (yours) a red
+  -- pulse round the screen edge until the skies clear
+  world.onArmsCalled = function(hall, n)
+    if hall.team == 1 then
+      SFX.play("horn", 0.9)
+    elseif world:hostile(hall.team, 1) then
+      SFX.play("horn", 0.6)
+      self:notice(string.format("%s calls To Arms at their %s!", D.teamName[hall.team] or "The enemy", hall.def.name), 3)
+    end
+    MUSIC.bump(1.2)
+  end
   world.onArmsOver = function(team, n)
     if team == 1 and n > 0 then self:notice(string.format("All clear: %d workers back to work", n), 2) end
   end
@@ -1377,6 +1389,13 @@ function G:update(dt)
   if dt > pf.worst then pf.worst = dt end
   if dt > 0.034 then pf.slow = pf.slow + 1 end
   if self.world.wih then require("src.cries").bed(self.paused or self.menuOpen or self.world.over) end
+  -- To Arms anywhere on the map (yours or theirs): the music stays at full battle intensity
+  if self.craft then
+    local any = false
+    for _, e in ipairs(self.world.entities) do if e.armsOn and e.alive then any = true; break end end
+    if any then MUSIC.floor, self.armsMusic = 1, true
+    elseif self.armsMusic then MUSIC.floor, self.armsMusic = 0, nil end
+  end
   -- (re)center on the Commander on the first frame: the window may have been resized
   -- after the game was created (browser builds especially)
   local gw, gh = love.graphics.getDimensions()
@@ -1580,8 +1599,40 @@ function G:draw()
     end
   end
 
+  self:drawArmsVignette(w, h)
   UI.draw(self)
   self:drawHoverInfo()
+end
+
+-- your To Arms is on: a slow red pulse round the edges of the screen (a mesh built once per
+-- window size: four gradient strips, cheap enough to draw every frame)
+function G:drawArmsVignette(w, h)
+  if not self.craft then return end
+  local on = false
+  for _, e in ipairs(self.world.entities) do
+    if e.armsOn and e.alive and e.team == 1 then on = true; break end
+  end
+  self.armsFade = math.max(0, math.min(1, (self.armsFade or 0) + (on and 1 or -1) * love.timer.getDelta() * 1.5))
+  if self.armsFade <= 0 then return end
+  local lg = love.graphics
+  if not self.armsMesh or self.armsMeshW ~= w or self.armsMeshH ~= h then
+    local b = math.floor(math.min(w, h) * 0.16)
+    local R, G0 = { 0.75, 0.05, 0.03, 1 }, { 0.75, 0.05, 0.03, 0 }
+    local function v(x, y, c) return { x, y, 0, 0, c[1], c[2], c[3], c[4] } end
+    local verts = {
+      -- top, bottom, left, right: outer edge solid, inner edge clear
+      v(0, 0, R), v(w, 0, R), v(w, b, G0), v(0, 0, R), v(w, b, G0), v(0, b, G0),
+      v(0, h, R), v(0, h - b, G0), v(w, h - b, G0), v(0, h, R), v(w, h - b, G0), v(w, h, R),
+      v(0, 0, R), v(b, 0, G0), v(b, h, G0), v(0, 0, R), v(b, h, G0), v(0, h, R),
+      v(w, 0, R), v(w, h, R), v(w - b, h, G0), v(w, 0, R), v(w - b, h, G0), v(w - b, 0, G0),
+    }
+    self.armsMesh = lg.newMesh(verts, "triangles", "static")
+    self.armsMeshW, self.armsMeshH = w, h
+  end
+  local pulse = 0.22 + 0.13 * math.sin(love.timer.getTime() * 3.2)
+  lg.setColor(1, 1, 1, pulse * self.armsFade)
+  lg.draw(self.armsMesh)
+  lg.setColor(1, 1, 1, 1)
 end
 
 -- hovering a visible enemy, creep or mine: a small card with its name, health and weapon

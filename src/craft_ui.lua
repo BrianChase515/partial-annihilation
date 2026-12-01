@@ -27,15 +27,21 @@ function CU.drawOver(world, cam, list)
   local T = world.T
   for _, e in ipairs(list) do
     if e.militia and e.alive then
-      -- called To Arms: a red ring and a little raised blade over the worker
+      -- called To Arms: gold ring while running to the hall to arm up, red ring and a raised
+      -- blade once armed, grey while going back to hang the weapons up
+      local m = e.militia
       local tt = love.timer.getTime()
       lg.setLineWidth(2)
-      lg.setColor(1, 0.3, 0.2, 0.75 + 0.2 * math.sin(tt * 6))
+      if m.disarming then lg.setColor(0.7, 0.72, 0.75, 0.7)
+      elseif m.armed then lg.setColor(1, 0.3, 0.2, 0.75 + 0.2 * math.sin(tt * 6))
+      else lg.setColor(1, 0.8, 0.25, 0.6 + 0.3 * math.sin(tt * 10)) end
       lg.circle("line", e.x, e.y, (e.def.radius or 8) + 4)
-      lg.setColor(0.9, 0.92, 1)
-      lg.line(e.x + 6, e.y - 16, e.x + 12, e.y - 26)
-      lg.setColor(0.6, 0.4, 0.2)
-      lg.line(e.x + 4, e.y - 14, e.x + 9, e.y - 17)
+      if m.armed then
+        lg.setColor(0.9, 0.92, 1)
+        lg.line(e.x + 6, e.y - 16, e.x + 12, e.y - 26)
+        lg.setColor(0.6, 0.4, 0.2)
+        lg.line(e.x + 4, e.y - 14, e.x + 9, e.y - 17)
+      end
       lg.setLineWidth(1)
     end
     if e.def.hall and e.armsOn and e.alive then
@@ -254,7 +260,7 @@ CU.ORDERS = {
   { "flee", "Flee", "F", "A selected hero flees to your hall (+50% speed) and heals there. Only heroes flee: units fight on, and lost ones are rebuilt." },
   { "army", "Army", "Ctrl+A", "Select every fighting unit (not workers)." },
   { "builder", "Worker", "Tab", "Jump to the next idle worker. Shift+Q trains one at your hall from anywhere." },
-  { "arms", "To Arms", "J", "To Arms: workers near the selected town hall (or the one nearest the middle of the screen) drop their jobs and fight, hitting 60% harder and taking 40% less damage. Workers far away at another hall's mine stay put - call them from that hall. Press again for Back to Work; they also go back on their own once the hall has been quiet for 12 s." },
+  { "arms", "To Arms", "J", "To Arms: the workers of the selected town hall (or the one nearest the middle of the screen) drop their jobs and run to the hall to trade their tools for weapons and armor - double damage and half the damage taken, against their usual work gear - then fight anything near that hall (gold ring: arming up, red: armed). Each worker answers its nearest hall, so with two halls each calls its own crew. Press again for Back to Work: they go back to the hall to disarm (grey), then to the job they left; they also stand down on their own once the hall has been quiet for 12 s." },
   { "cmd", "Hero", "C", "Several heroes selected: switch which one Q W E R control (the selection stays). Otherwise: jump to your next hero. Shift+C always jumps." },
   { "follow", "Follow", "L", "Camera follows the selection." },
   { "help", "Help", "F1", "All controls and tips." },
@@ -296,7 +302,7 @@ function CU.orderButtons(game)
       b.label, b.tip = o[2], o[4]
       if o[1] == "arms" and armsHall and armsHall.armsOn then
         b.label, b.armsOn = "To Work", true
-        b.tip = "Back to Work: the workers fighting by this hall go back to the jobs they left."
+        b.tip = "Back to Work: this hall's militia go back to the hall to hang up their weapons (losing the double damage and armor), then to the jobs they left."
       end
     end
     list[#list + 1] = b
@@ -333,7 +339,8 @@ Economy
   Workers (Peasants / Peons): right-click a GOLD MINE to mine (one worker inside at a time, 5 per mine at most),
   right-click a TREE to chop wood. They carry it to your hall (wood also to a Lumber Mill / War Mill).
   New workers start gathering by themselves. Tab = next idle worker, Shift+Q = train a worker from anywhere.
-  J = To Arms: workers near the selected hall (or the one on screen) fight; J again sends them back to work. Mines run dry: the middle mine is the big one,
+  J = To Arms: the hall's workers run to it to arm up (double damage, half damage taken), then fight near it;
+  J again sends them back to the hall to disarm, then to work. Each worker answers its nearest hall. Mines run dry: the middle mine is the big one,
   guarded by creeps - kill them for gold and hero experience.
   Everything is paid in full when you order it (right-click a queued unit to cancel and get it back).
   FOOD: every unit uses food; Farms / Burrows and halls provide it (max 80).

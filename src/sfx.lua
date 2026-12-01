@@ -111,6 +111,17 @@ function S.init()
       local tri = 2 * math.abs(2 * ((t * 520) % 1) - 1) - 1
       return tri * 0.3 * on
     end)
+    -- war horn (To Arms): a low, rough two-note call - a fifth that swells, wavers and fades
+    data.horn = make(1.9, function(t, d, rng, s)
+      local env = math.min(1, t * 5) * math.min(1, (d - t) * 1.6)
+      local f = (t < 0.75 and 98 or 147) * (1 + 0.012 * math.sin(t * 2 * math.pi * 5.5))
+      s.ph = (s.ph or 0) + f / rate
+      local saw = 2 * (s.ph % 1) - 1
+      s.lp = s.lp + (saw - s.lp) * 0.09
+      s.lp2 = (s.lp2 or 0) + (s.lp - (s.lp2 or 0)) * 0.2
+      local breath = (rng:random() * 2 - 1) * 0.04
+      return (s.lp2 * 1.6 + breath) * env * 0.55
+    end)
     -- click for UI
     data.click = make(0.03, function(t, d)
       return math.sin(t * 2 * math.pi * 1500) * (1 - t / d) * 0.25

@@ -557,14 +557,17 @@ function C.enforceMineCap(w)
 end
 
 ---------------------------------------------------------------------------
--- To Arms: a hall calls the workers around it to fight (a last-ditch defense). They drop their
--- jobs, hit harder and shrug off more damage, and fight anything hostile near that hall; Back to
--- Work (or a quiet spell) sends each one back to the job it left. Only workers near the hall
--- answer: a far-off mine's crew isn't dragged across the map - its own hall can call them.
+-- To Arms: a hall calls the workers around it to fight (a last-ditch defense). Each one first
+-- runs to the hall to arm up (trading its tools for weapons and armor: double damage, half the
+-- damage taken), then fights anything hostile near that hall. Back to Work (or a quiet spell)
+-- sends them back to the hall to disarm, and from there to the job each one left.
+-- Every worker belongs to its NEAREST hall: two halls close together (a tight cluster of
+-- mines, a small map) each call only their own crew, so several calls can run at once.
 C.ARMS_R = 900        -- workers this close to the hall answer the call
 C.ARMS_LEASH = 1200   -- militia don't chase past this far from their hall
 C.ARMS_QUIET = 12     -- seconds with no enemy near the hall before they go back on their own
-C.ARMS_DMG, C.ARMS_ARMOR = 1.6, 0.6
+C.ARMS_DMG, C.ARMS_ARMOR = 2.0, 0.5
+C.ARMS_AT = 40        -- how close to the hall's edge counts as "at the hall" (arming, disarming)
 
 local function enemyNearHall(w, hall, r)
   local best, bd
@@ -577,23 +580,62 @@ local function enemyNearHall(w, hall, r)
   return best
 end
 
-local function arm(w, e, hall)
+-- the hall a worker answers to: its nearest finished hall of its side
+function C.homeHall(w, e)
+  local best, bd
+  for _, h in ipairs(w.entities) do
+    if h.alive and h.team == e.team and h.def.hall and (h.built or 1) >= 1 then
+      local d = U.dist(e.x, e.y, h.x, h.y)
+      if not bd or d < bd then best, bd = h, d end
+    end
+  end
+  return best, bd
+end
+
+local function atHall(w, e, hall)
+  local half = (hall.def.w or 4) * w.T * 0.5
+  return math.abs(e.x - hall.x) <= half + C.ARMS_AT and math.abs(e.y - hall.y) <= half + C.ARMS_AT
+end
+
+-- (to the hall's middle: workers walk through their own buildings. If no path gets them there -
+-- a hall hemmed in by water or rock - they arm or disarm where they stand after a couple of tries)
+local function goToHall(w, e, hall)
+  local o = e.orders[1]
+  if not (o and o.type == "move" and o.toHall) then
+    -- (every fresh trip counts: a path that can't be found is dropped a moment later, and the
+    -- next check sends them again - three tries and they make do where they are)
+    if e.militia then e.militia.stuck = (e.militia.stuck or 0) + 1 end
+    w:issue(e, { type = "move", x = hall.x, y = hall.y, toHall = true })
+  end
+end
+
+-- answer the call: drop the job (remembered) and run to the hall for weapons
+local function call(w, e, hall)
   local o = e.orders[1]
   e.militia = { hall = hall, job = o and o.type == "harvest" and { type = "harvest", kind = o.kind, target = o.target, tree = o.tree } or nil }
+  e.orders, e.path = {}, nil
+  goToHall(w, e, hall)
+end
+
+local function equip(e)
+  local m = e.militia
+  if not m or m.armed then return end
+  m.armed = true
   e.mods = e.mods or {}
   e.mods.craftDmg = (e.mods.craftDmg or 1) * C.ARMS_DMG
   e.mods.armor = (e.mods.armor or 1) * C.ARMS_ARMOR
-  e.orders, e.path = {}, nil
 end
 
-local function disarm(w, e)
+-- weapons back on the rack, and back to the job it left
+local function stand(w, e)
   local m = e.militia
   if not m then return end
   e.militia = nil
-  if e.mods then
+  if m.armed and e.mods then
     e.mods.craftDmg = (e.mods.craftDmg or C.ARMS_DMG) / C.ARMS_DMG
     e.mods.armor = (e.mods.armor or C.ARMS_ARMOR) / C.ARMS_ARMOR
   end
+  e.orders, e.path = {}, nil
   local j = m.job
   if j and j.kind == "gold" and j.target and j.target.alive and j.target.gold > 0 and C.minersOn(w, e.team, j.target) < C.MINE_CAP then
     w:issue(e, { type = "harvest", kind = "gold", target = j.target })
@@ -611,41 +653,67 @@ function C.toArms(w, hall)
   if not (hall and hall.alive and hall.def.hall) then return 0 end
   local n = 0
   for _, e in ipairs(w.entities) do
-    if e.alive and e.team == hall.team and e.def.worker and (e.built or 1) >= 1 and not e.militia
-      and U.dist(e.x, e.y, hall.x, hall.y) <= C.ARMS_R then
-      if e.inMine then e.armsCall = hall -- (comes out and joins in)
-      else arm(w, e, hall); n = n + 1 end
+    if e.alive and e.team == hall.team and e.def.worker and (e.built or 1) >= 1 then
+      local m = e.militia
+      if m and m.hall == hall and m.disarming then
+        m.disarming = nil -- (on the way to hang up their weapons: back into the fight)
+        if not m.armed then goToHall(w, e, hall) end
+        n = n + 1
+      elseif not m then
+        local home, d = C.homeHall(w, e)
+        if home == hall and d <= C.ARMS_R then
+          if e.inMine then e.armsCall = hall -- (comes out and joins in)
+          else call(w, e, hall); n = n + 1 end
+        end
+      end
     end
   end
+  local fresh = not hall.armsOn
   hall.armsOn, hall.armsQuiet = true, 0
+  if fresh and w.onArmsCalled then w.onArmsCalled(hall, n) end
   return n
 end
 
+-- the call ends: everyone walks back to the hall to disarm (the unarmed just go back to work)
 function C.backToWork(w, hall)
   local n = 0
   for _, e in ipairs(w.entities) do
-    if e.alive and e.militia and e.militia.hall == hall then disarm(w, e); n = n + 1 end
+    local m = e.militia
+    if e.alive and m and m.hall == hall and not m.disarming then
+      n = n + 1
+      if m.armed and hall.alive then m.disarming = true; e.orders, e.path = {}, nil; goToHall(w, e, hall)
+      else stand(w, e) end
+    end
     if e.armsCall == hall then e.armsCall = nil end
   end
   hall.armsOn, hall.armsQuiet = nil, nil
   return n
 end
 
--- twice a second: militia fight near their hall, never idle, never wander off; the call ends
--- once it has been quiet for a while (or the hall falls)
+-- twice a second: militia arm up at the hall, fight near it, never idle, never wander off; the
+-- call ends once it has been quiet for a while (or the hall falls), and they go back to disarm
 function C.updateMilitia(w, dt)
   local halls = {}
   for _, e in ipairs(w.entities) do
     if e.armsCall and not e.inMine then
       local h = e.armsCall
       e.armsCall = nil
-      if e.alive and h.alive and h.armsOn and not e.militia then arm(w, e, h) end
+      if e.alive and h.alive and h.armsOn and not e.militia then call(w, e, h) end
     end
     local m = e.militia
     if m then
       if not e.alive then e.militia = nil
-      elseif not (m.hall.alive and m.hall.armsOn) then disarm(w, e)
-      else halls[m.hall] = true end
+      elseif not m.hall.alive then stand(w, e) -- (no hall to go back to: drop the weapons where they are)
+      elseif m.disarming then
+        if atHall(w, e, m.hall) or (m.stuck or 0) >= 4 then stand(w, e) else goToHall(w, e, m.hall) end
+      elseif not m.hall.armsOn then
+        if m.armed then m.disarming = true; e.orders, e.path = {}, nil; goToHall(w, e, m.hall) else stand(w, e) end
+      else
+        halls[m.hall] = true
+        if not m.armed then
+          if atHall(w, e, m.hall) or (m.stuck or 0) >= 4 then equip(e); m.stuck = nil; e.orders, e.path = {}, nil else goToHall(w, e, m.hall) end
+        end
+      end
     end
   end
   for _, e in ipairs(w.entities) do
@@ -664,7 +732,7 @@ function C.updateMilitia(w, dt)
     else
       for _, e in ipairs(w.entities) do
         local m = e.militia
-        if m and m.hall == hall and e.alive then
+        if m and m.hall == hall and m.armed and not m.disarming and e.alive then
           local o = e.orders[1]
           local far = U.dist(e.x, e.y, hall.x, hall.y) > C.ARMS_LEASH
           if far or not o then
