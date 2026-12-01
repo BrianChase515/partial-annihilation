@@ -188,6 +188,7 @@ local MODE_CARDS = {
   { "COMMANDER ARENA", "arena", "No base, no army: your Commander, lanes and endless creeps." },
   { "COMMANDER CRAFT", "craft", "Gold, lumber, heroes and three tiers: Warcraft rules." },
   { "COMMANDER OF HEROES", "coh", "Lead 2-5 squads, take the points, bleed their tickets." },
+  { "COMMANDER ONLY", "twin", "Annihilation as a twin-stick shooter: you are the Commander, the AI runs the war." },
 }
 
 function Menu:cardsY()
@@ -209,7 +210,8 @@ function Menu:tabRects(r)
   foot({ w = 104, label = "Settings", action = "settings" })
   -- mode cards
   local ty = self:cardsY()
-  local tw, gap = 238, 8
+  local gap = 8
+  local tw = math.min(238, math.floor((w - 40 - (#MODE_CARDS - 1) * gap) / #MODE_CARDS))
   local tx = w / 2 - (#MODE_CARDS * tw + (#MODE_CARDS - 1) * gap) / 2
   for i, c in ipairs(MODE_CARDS) do
     local mv = D.MODE_VERSIONS[c[2]]
@@ -495,7 +497,7 @@ function Menu:rects()
   local r = {}
   self:tabRects(r)
   -- game type, then map size and water on one row
-  for i, o in ipairs(GAMETYPES) do
+  for i, o in ipairs(self.mode == "twin" and {} or GAMETYPES) do
     r[#r + 1] = { x = x0 + (i - 1) * 174, y = y, w = 168, h = 34, label = o[2], gametype = o[1], active = RTS_SETUP.game == o[1],
       rowLabel = i == 1 and "Game" or nil }
   end
@@ -517,6 +519,13 @@ function Menu:rects()
     local yy = ty + (i - 1) * 46
     local name = i == 1 and "You" or ("CPU " .. (i - 1))
     r[#r + 1] = { x = x0 - 130, y = yy, w = 118, h = 36, label = name, slot = i, kind = "chip" }
+    if i == 1 and self.mode == "twin" then
+      -- Commander Only: the computer runs your base too, at this level
+      s.level = s.level or 5
+      r[#r + 1] = { x = x0 + 176, y = yy, w = 32, h = 36, label = "-", slot = i, kind = "lvdown" }
+      r[#r + 1] = { x = x0 + 212, y = yy, w = 132, h = 36, label = s.level .. "  " .. LEVEL_NAMES[s.level], slot = i, kind = "lvlabel" }
+      r[#r + 1] = { x = x0 + 348, y = yy, w = 32, h = 36, label = "+", slot = i, kind = "lvup" }
+    end
     if i > 2 then
       r[#r + 1] = { x = x0, y = yy, w = 70, h = 36, label = s.on and "On" or "Off", slot = i, kind = "toggle", active = s.on }
     end
@@ -541,7 +550,7 @@ function Menu:rects()
   r[#r + 1] = { x = x0, y = by, w = 520, h = 54, label = "START", action = "start" }
   r[#r + 1] = { x = x0, y = by + 62, w = 520, h = 30, label = "How to play  (F1)", action = "help", small = true, link = true }
   local px = x0 + 580
-  if RTS_SETUP.game == "sandbox" then
+  if (RTS_SETUP.game == "sandbox" and self.mode ~= "twin") then
     -- the two armies: a count per unit type (click +/-, Shift for 10, right-click lowers)
     for i, k in ipairs(SANDBOX_UNITS) do
       local yy = y + (i - 1) * 30
@@ -701,6 +710,7 @@ end
 -- which soundtrack the title screen plays (War is Hell has its own)
 function Menu:musicMode()
   if self.mode == "coh" then return COH_SETUP.game == "wih" and "wih" or "rts" end
+  if self.mode == "twin" then return "rts" end
   return self.mode
 end
 
@@ -808,7 +818,7 @@ function Menu:draw()
     lg.print("Difficulty (1-10)", x0 + 176, ty - 22)
     lg.print("Personality (click to choose)", x0 + 388, ty - 22)
     if false then
-    elseif RTS_SETUP.game == "sandbox" then
+    elseif (RTS_SETUP.game == "sandbox" and self.mode ~= "twin") then
       lg.print("SANDBOX ARMIES", x0 + 580, y - 22)
       lg.setColor(0.6, 0.85, 1); lg.print("Your side", x0 + 580 + 150 + 22, y - 22)
       lg.setColor(1, 0.55, 0.5); lg.print("Enemies", x0 + 580 + 270 + 26, y - 22)
@@ -987,9 +997,10 @@ function Menu:draw()
   }
   if hoverMod then desc = MODDESC[hoverMod]
   elseif hoverProf then desc = D.profiles[hoverProf.prof].key .. ": " .. D.profiles[hoverProf.prof].desc
+  elseif self.mode == "twin" then desc = "Commander Only (prototype): you steer only your Commander - WASD, aim with the mouse, Q/E/R swap guns, Space dashes. The computer runs every base, yours included, at the difficulty set on your row. Lose him and you lose."
   else desc = "Same team number = allies. Hover a personality to see what it does." end
   lg.printf(desc, x0, ty + 4 * 46 + 4, 520)
-  if RTS_SETUP.game == "standard" then
+  if RTS_SETUP.game == "standard" or self.mode == "twin" then
   if self.savedMap then
     lg.setColor(0.6, 0.85, 0.65)
     lg.printf("Playing saved map: " .. self.savedMap.name .. "  (seed " .. self.savedMap.seed .. ")", x0 + 580, y + 44 + math.min(5, #self.maps) * 40 + 2, 300)
@@ -1410,10 +1421,14 @@ function Menu:options()
     size = SIZES[self.size][2], water = WATER[self.water][2], players = players,
     sizeI = self.size, waterI = self.water, slots = self.slots, savedMap = self.savedMap,
     mods = { alien = self.mods.alien, drops = self.mods.drops, groovy = self.mods.groovy, convoy = self.mods.convoy, apoc = self.mods.apoc,
-      sandbox = RTS_SETUP.game == "sandbox" or nil },
-    sandbox = RTS_SETUP.game == "sandbox" and RTS_SETUP.sandbox or nil,
-    menuMode = "rts", arenaSetup = self.arena, craftSetup = self.craft,
+      sandbox = (RTS_SETUP.game == "sandbox" and self.mode ~= "twin") or nil },
+    sandbox = (RTS_SETUP.game == "sandbox" and self.mode ~= "twin") and RTS_SETUP.sandbox or nil,
+    menuMode = self.mode == "twin" and "twin" or "rts", arenaSetup = self.arena, craftSetup = self.craft,
   }
+  if self.mode == "twin" then
+    -- Commander Only: you steer the Commander; AI v2 runs your side at the level picked for "You"
+    o.twin, o.twinLevel = true, self.slots[1].level or 5
+  end
   if self.savedMap then
     o.seed = self.savedMap.seed
     o.size = self.savedMap.size

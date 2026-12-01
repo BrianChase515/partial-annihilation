@@ -2677,10 +2677,10 @@ end
 function UI.draw(game)
   local w, h = lg.getDimensions()
   local L = layout(w, h)
-  UI.drawSidebar(game)
+  if not game.twin then UI.drawSidebar(game) end
   UI.drawTop(game)
   UI.drawLeaderboard(game)
-  UI.drawCommanderCard(game)
+  if not game.twin then UI.drawCommanderCard(game) end
   UI.drawNukeAlert(game)
   UI.drawJunglePanel(game)
   if game.arena then UI.drawLanePanel(game) end
@@ -2695,10 +2695,16 @@ function UI.draw(game)
   UI.drawMinimap(game, L)
   game.infoButtons = nil
   game.groupBtn = nil
+  if game.twin then
+    -- Commander Only: his portrait, health, guns and dash instead of the RTS panels
+    game.orderBtns = nil
+    require("src.twin").drawHUD(game, L)
+  else
   UI.drawInfo(game, L)
   UI.drawCard(game, L)
   UI.drawOrders(game)
   UI.drawTerrainHover(game)
+  end
 
   -- mode hint
   local hint

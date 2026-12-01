@@ -16,8 +16,9 @@ D.MODE_VERSIONS = {
   arena = { "0.6", "Playable end to end; heroes and maps still being tuned." },
   craft = { "0.8", "Close: races, heroes, maps and the computer opponent are in; first balance pass over a few hundred computer games done." },
   coh = { "0.4", "Squads, leader skills, capture points and tickets - and War is Hell. Still being balanced." },
+  twin = { "0.1", "Prototype: Annihilation where you steer only your Commander, twin-stick style, and the computer runs every base." },
 }
-D.MODE_NAMES = { rts = "Annihilation", arena = "Commander Arena", craft = "Commander Craft", coh = "Commander of Heroes" }
+D.MODE_NAMES = { rts = "Annihilation", arena = "Commander Arena", craft = "Commander Craft", coh = "Commander of Heroes", twin = "Commander Only" }
 
 D.units = {
   commander = {

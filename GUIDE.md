@@ -6,6 +6,7 @@ Everything the [README](README.md) leaves out: how each mode plays, the units, a
 - [Commander Craft](#commander-craft)
 - [Commander Arena](#commander-arena)
 - [Commander of Heroes](#commander-of-heroes)
+- [Commander Only (prototype)](#commander-only-prototype)
 - [The computer opponents](#the-computer-opponents)
 - [Scores, music and modifiers](#scores-music-and-modifiers)
 - [Controls](#controls)
@@ -238,6 +239,19 @@ A fourth mode, in the spirit of Company of Heroes, built on Annihilation's units
 - Direct fire can miss: shooting on the move, at a fast mover or into a bunker is harder; veterans and leaders shoot straighter. Two scouts meeting usually goes to the one that stopped to shoot.
 - **War is Hell** (a second game type, with a camouflage title screen): no HQ, no points, no reinforcements - when they die, they die. Deep fog on a rougher, medium map with more hills and bunkers; find the enemy and destroy every last unit. A fallen leader's best survivor takes command. Brutal: blood on the ground, screams and wounded cries over a field radio (one voice at a time, never over the announcer), heavier, deeper gunfire and explosions, and its own grim score (No Man's Land, Iron Rain, The Long Night). Hover the ground to see what a hill or bunker does; squad cards show who's on high ground (^) or in a bunker (#). The computer only knows what its side can see, sweeps for you, and dives into bunkers when the shooting starts. The wounded leave a trail of blood you can follow once your men have laid eyes on it (it dries up after three minutes). Men who run from the fight have laid down their arms: an enemy squad that pulls back, or the last men of a side that's outnumbered, stops shooting and falls back to where they came in, bleeding as they go, and nothing chases them down by itself. Follow the blood. When your men find them there, the game stops on a memorial - everyone you've lost, by name and age, and who each of them leaves behind - and you choose: **Have mercy** (they're taken prisoner) or **Kill 'em all** (they wait under a white flag, pleading, until you finish it). No robot announcer here: just the men, and a distant battle all around. The computer fights as one combined force: its recon screens ahead and spots, the armor leads, the battery hangs back at the edge of its reach and shells whatever the others can see, AA rides with the guns and air goes for your artillery. Some games it holds good ground and makes you come to it. Anything that shells it from the fog gets hunted down.
 - 1v1 or 2v2 on a small or medium map, difficulty 1-10. The enemy picks its own squads or mirrors yours (good for learning). Not scored yet (mode version 0.1).
+
+## Commander Only (prototype)
+
+Annihilation as a twin-stick shooter: you steer only your Commander, and the computer plays the whole RTS around you - every base, yours included (it runs your side at the difficulty set on your row of the title screen). The game still ends when a Commander dies. Pick the **Commander Only** card on the title screen; 2 to 4 players and teams work as in Annihilation. Each side starts with two Constructors, since the Commander doesn't build here. Not scored (mode version 0.1).
+
+- **Move and shoot.** WASD (or the arrow keys) moves, the mouse aims, hold the left button to fire. Shots fly where you aim and hit the first enemy in their path, and shots at any Commander are aimed the same way, at where he'll be. Keep moving and they miss.
+- **Three guns, Q / E / R** (Tab cycles; swapping takes a moment): **Cannon**, fast shells, the all-rounder against units and other Commanders. **Flak** bursts where the cursor is: it shreds aircraft and does nothing to the ground, so you aim it at the bombers yourself. **Rockets** are slow and heavy: double damage to buildings, extra against tanks and Commanders, weak against light units, and easy to sidestep.
+- **Dash** (Space or Shift): a short burst you can't be hurt during, every 3 seconds or so. The HUD shows when it's ready.
+- **Your side.** F pings "attack here" (the army goes, and its waves head there for a minute), G calls up to six nearby units to guard you for 90 seconds, H sends the army home. Kills by your Commander feed his side 30% of the victim's metal and 12% of its energy.
+- **Levels and nukes** work as in Annihilation: Z / X pick upgrades, N fires the nuke at the cursor from level 5.
+- **The bar at the bottom** shows his face: it cracks, smokes and sparks as he takes damage, shakes and glances toward a hit, and grins when he gets a kill. Beside it are his health, level, kills, guns and dash.
+- **Controller:** left stick moves, right stick aims and fires (or hold RT), A dashes, LB / RB cycle guns (X / Y / B pick Cannon / Flak / Rockets), D-pad up / left / down ping attack / guard / defend, D-pad right takes an upgrade.
+- Mouse wheel zooms; the camera rides with him and leans toward where you aim.
 
 ## The computer opponents
 

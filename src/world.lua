@@ -5,6 +5,7 @@ local Path = require("src.path")
 local Map = require("src.map")
 local CMD = require("src.commander")
 local MODS = require("src.mods")
+local TWIN = require("src.twin")
 local ARENA -- loaded lazily (src.arena requires this module's siblings)
 local CRAFT -- Commander Craft, loaded lazily too
 
@@ -1402,6 +1403,10 @@ function W:fire(e, o, wov)
     speed = w.speed, damage = dmg, splash = math.max(w.splash, m.splash or 0), team = e.team,
     weapon = wpn, sx = e.x, sy = e.y, source = e, hitsAir = m.hitsAir,
   }
+  -- Commander Only: shots at a Commander fly where they're aimed, so he can dodge them
+  if self.twin and o.twin and o.alive and not w.ballistic and not e.def.building then
+    TWIN.convertShot(self, self.projectiles[#self.projectiles], e, o)
+  end
   -- Commander of Heroes: direct fire can miss. Firing on the move, at a fast mover, or into a
   -- bunker is harder; veterans and leaders shoot straighter. (So two scouts trading shots isn't
   -- a coin toss decided by who saw whom first: the one standing still usually wins)
@@ -1457,6 +1462,7 @@ end
 
 function W:damage(o, amount, attacker)
   if not o.alive or o.dormant or o.neutral then return end
+  if o.dashInvuln and self.time < o.dashInvuln then return end -- (Commander Only: mid-dash)
   if self.onHitFx and amount > 0 then self.onHitFx(self, o, amount) end -- (Craft blood: decor.lua, visual only)
   -- War is Hell: hits draw blood (and the badly hurt cry out)
   if self.wih and o.squad and self.onBlood then self.onBlood(o, amount) end
@@ -1656,6 +1662,9 @@ end
 function W:updateProjectiles(dt)
   local keep = {}
   for _, p in ipairs(self.projectiles) do
+    if p.aimed then
+      if TWIN.stepShot(self, p, dt) then keep[#keep + 1] = p end
+    else
     if p.target and p.target.alive then p.tx, p.ty = p.target.x, p.target.y end
     local dx, dy = p.tx - p.x, p.ty - p.y
     local nx, ny, len = U.norm(dx, dy)
@@ -1688,6 +1697,7 @@ function W:updateProjectiles(dt)
     else
       p.x, p.y = p.x + nx * step, p.y + ny * step
       keep[#keep + 1] = p
+    end
     end
   end
   self.projectiles = keep
@@ -1938,6 +1948,8 @@ function W:updateUnit(e, dt)
     e.atBase = atBase
   end
   if regen and regen > 0 and e.hp < e.maxhp then e.hp = math.min(e.maxhp, e.hp + regen * dt); if e.key == "commander" and e.atBase then e.healing = 0.3 end end
+  -- Commander Only: steered twin-stick style (src/twin.lua), by the player or a bot
+  if e.twin then return TWIN.updateCommander(self, e, dt) end
   local o = e.orders[1]
   local focus = nil
   -- the anti-air mount fires on its own, whatever the main guns or the orders are doing

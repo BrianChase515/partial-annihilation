@@ -154,6 +154,21 @@ function love.load(args)
     end
   end
   for i, a in ipairs(args or {}) do
+    -- Commander Only: every Commander steered by the twin-stick bot, every side by AI v2
+    -- love . --twintest <minutes> <seed> <size> <2|4|2v2> <level>
+    if a == "--twintest" then
+      autotest = { minutes = tonumber(args[i + 1]) or 15, seed = tonumber(args[i + 2]) or 5, size = tonumber(args[i + 3]) or 96 }
+      local fmt = args[i + 4] or "2"
+      local lvl = tonumber(args[i + 5]) or 5
+      local players = {}
+      local n = (fmt == "2") and 2 or 4
+      for p = 1, n do players[p] = { ally = fmt == "2v2" and ((p == 1 or p == 3) and 1 or 2) or p, level = lvl } end
+      startGame({ size = autotest.size, water = 0.30, seed = autotest.seed, autotest = true, players = players,
+        level1 = lvl, aiV2 = true, twin = true, twinLevel = lvl })
+      return
+    end
+  end
+  for i, a in ipairs(args or {}) do
     -- love . --crafttest <minutes> <seed> <levelA/levelB> [raceA,raceB] [classA,classB]
     if a == "--crafttest" then
       autotest = { minutes = tonumber(args[i + 1]) or 20, seed = tonumber(args[i + 2]) or 5, size = 88, craft = true }
@@ -249,6 +264,13 @@ function love.load(args)
       PA_MENU = menu -- the screenshot tool can photograph the title screen
       state = "menu"
       smoke.start(function(opts) startGame(opts) return game end, args[i + 1] or "rts", tonumber(args[i + 2]) or 300)
+      return
+    end
+    if a == "--twinsmoke" then
+      smoke = require("tools.twinsmoke")
+      menu = Menu.new()
+      state = "menu"
+      smoke.start(function(opts) startGame(opts) return game end, tonumber(args[i + 1]) or 12)
       return
     end
     if a == "--showcase" then
@@ -373,6 +395,7 @@ local function runAutotest()
         local ups = {}
         for _, u in ipairs(c.upgrades or {}) do ups[#ups + 1] = u.key end
         ks[#ks + 1] = string.format("CMD:L%d xp%d {%s}", c.clevel or 0, c.cxp or 0, table.concat(ups, ","))
+        if c.twin then ks[#ks + 1] = string.format("TWIN:kills%d,%s", c.twin.kills, c.twin.weapon) end
         for k, n in pairs(kinds) do ks[#ks + 1] = k .. "=" .. n end
         table.sort(ks)
         s[#s + 1] = string.format("T%d m=%d(+%.1f) e=%d(+%.0f) units=%d blds=%d cmdHP=%d [%s]", t, tm.metal, tm.mIncome, tm.energy, tm.eIncome,

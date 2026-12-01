@@ -1071,6 +1071,10 @@ end
 function AI2:pickTarget(domain)
   if domain == "sea" then return AI.pickTarget(self, domain) end
   local w = self.world
+  if w.twin then
+    local px, py = require("src.twin").pingTarget(self)
+    if px then return px + self.rng:random(-60, 60), py + self.rng:random(-60, 60) end
+  end
   -- for a minute after our nuke lands, its crater is the target
   local np = self.nukePush
   if np and np.done and w.time < np.untilT then return np.x + self.rng:random(-60, 60), np.y + self.rng:random(-60, 60) end

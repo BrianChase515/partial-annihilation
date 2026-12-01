@@ -237,7 +237,9 @@ function AI:update(dt)
   if self.armyTimer <= 0 then
     self.armyTimer = 1.0
     self:thinkArmy()
-    self:thinkCommander()
+    -- (Commander Only: the Commander steers himself - src/twin.lua; the side only spends his
+    -- level-ups and nukes, and follows its player's pings)
+    if world.twin then require("src.twin").aiThink(self) else self:thinkCommander() end
   end
 end
 
@@ -731,7 +733,7 @@ function AI:thinkEconomy()
   local world = self.world
   local tm = world.teams[self.team]
   local t = world.time
-  local builders = self:mine(function(e) return e.def.builds and not e.def.factory and e.built >= 1 end)
+  local builders = self:mine(function(e) return e.def.builds and not e.def.factory and e.built >= 1 and not e.twin end)
 
   local landfacs = self:countPlanned("landfac")
   local airfacs = self:countPlanned("airfac")

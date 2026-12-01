@@ -154,6 +154,8 @@ function P.pressed(j, b)
   pad = j
   P.active = true
   local g = game()
+  -- Commander Only: the sticks steer and aim him; buttons are dash, guns and pings (src/twin.lua)
+  if g and g.twin and not overlay(g) and not g.watching and not g:resultShowing() and require("src.twin").padPressed(g, b) then return end
   local sch = SCHEMES[modeOf(g)]
   if b == "a" then return click(1, true) end
   if b == "b" then return click(2, true) end
@@ -228,6 +230,10 @@ function P.update(dt)
     if not pad then return end
   end
   local g = game()
+  if g and g.twin and not overlay(g) and not g.watching and not g:resultShowing() then
+    local c = g.world.teams[1].commander
+    if c and c.alive then return end
+  end
   local w, h = love.graphics.getDimensions()
   -- pointer: follow the real mouse when it moves (trackpad, mouse), else the left stick
   local mx, my = love.mouse.getPosition()

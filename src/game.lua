@@ -52,6 +52,8 @@ function G.new(opts)
     -- choices still follow the level you picked)
     local v2 = not p.human and (p.aiV2 or opts.aiV2 or (opts.aiV2Teams and opts.aiV2Teams[i])) and not opts.coh and opts.mode ~= "arena" and opts.mode ~= "craft"
     income[i] = p.human and 1 or (v2 and D.V2_INCOME[math.max(1, math.min(10, p.level or 5))] or D.aiLevel(p.level).income)
+    -- Commander Only: the computer runs your side too, on the same economy as its own
+    if opts.twin and p.human then income[i] = D.V2_INCOME[math.max(1, math.min(10, opts.twinLevel or 5))] end
   end
   self.world = World.new({
     size = opts.size, water = opts.water, seed = opts.seed, mapPlayers = opts.mapPlayers, mods = opts.mods,
@@ -87,6 +89,11 @@ function G.new(opts)
         self.ais[#self.ais + 1] = ai
         p.profileName = ai.profileName
       end
+    elseif opts.twin and p.human then
+      -- Commander Only: your base and army are the computer's to run
+      local ai = require("src.ai2").new(world, i, opts.twinLevel or 5, "Balanced")
+      self.ais[#self.ais + 1] = ai
+      p.profileName = ai.profileName
     elseif not p.human then
       local v2 = p.aiV2 or opts.aiV2 or (opts.aiV2Teams and opts.aiV2Teams[i])
       local ai = (v2 and require("src.ai2") or AI).new(world, i, p.level, p.profile or "Balanced")
@@ -245,6 +252,10 @@ function G.new(opts)
   -- camera centered on the commander
   local c = world.teams[1].commander
   self.cam = { x = 0, y = 0, zoom = 1 }
+  if opts.twin and not self.arena and not self.craft and not world.squads then
+    self.twin = true
+    require("src.twin").setup(self)
+  end
   self:centerOn(c.x, c.y)
   self:select({ c })
 
@@ -1487,6 +1498,14 @@ function G:update(dt)
   if self.paused or self.menuOpen or self.naming or self.autoOpen then return end
   if self.mercy and not self.mercy.choice then return end
 
+  -- Commander Only: WASD steers him and the camera rides with him (until he's gone)
+  local twinCam = false
+  if self.twin and not self.watching then
+    local TW = require("src.twin")
+    TW.playerInput(self, dt)
+    twinCam = TW.updateCamera(self, dt)
+  end
+  if not twinCam then
   -- camera panning: arrows / screen edge (wider zone, speeds up near the very edge)
   local w, h = self:viewSize()
   local mx, my = love.mouse.getPosition()
@@ -1512,6 +1531,7 @@ function G:update(dt)
     self:clampCam()
   end
   self:updateFollow(dt)
+  end
 
   -- fixed sub-steps (never longer than 1/30 s) so any speed plays out exactly the same.
   -- High speeds on a slow machine: a frame does at most ~0.1 s of real work and the rest
@@ -1584,6 +1604,7 @@ function G:draw()
   lg.translate(-cam.x, -cam.y)
   R.drawWorld(cam, self)
   self:drawOverlays()
+  if self.twin then require("src.twin").drawWorld(self) end
   lg.pop()
 
   -- box selection
@@ -1904,6 +1925,10 @@ function G:mousepressed(x, y, button)
   if self.autoOpen then self.autoOpen = require("src.automation").click(x, y); return end
   if self.mercy and not self.mercy.choice then return UI.mercyClick(self, x, y, button) end
   if UI.click(self, x, y, button) then return end
+  if self.twin and not self.watching then
+    local c = self.world.teams[1].commander
+    if c and c.alive then return end -- (the left button fires: src/twin.lua reads it each frame)
+  end
   local wx, wy = self:screenToWorld(x, y)
   local shift = love.keyboard.isDown("lshift", "rshift")
   if button == 1 then
@@ -2144,6 +2169,7 @@ end
 function G:wheelmoved(dx, dy)
   local mx, my = love.mouse.getPosition()
   if UI.overPanel(self, mx, my) then return end
+  if self.twin and dy ~= 0 then require("src.twin").wheel(self, dy); return end
   if love.keyboard.isDown("lalt", "ralt") then
     -- Option + two-finger scroll pans (handy on a trackpad)
     self.follow = nil
@@ -2222,6 +2248,7 @@ function G:keypressed(key)
     return
   end
   if self.autoOpen then return end
+  if self.twin and not self.menuOpen and not self.watching and require("src.twin").keypressed(self, key) then return end
   if key == "k" and not self.menuOpen and require("src.automation").applies(self) then self.autoOpen = true; return end
   if key == "escape" then
     if self.showHelp then self.showHelp = false
