@@ -1673,7 +1673,9 @@ end
 function W:updateProjectiles(dt)
   local keep = {}
   for _, p in ipairs(self.projectiles) do
-    if p.aimed then
+    if p.dead then
+      -- (shot down in the air: Commander Wars' Flak Mk II)
+    elseif p.aimed then
       if TWIN.stepShot(self, p, dt) then keep[#keep + 1] = p end
     else
     if p.target and p.target.alive then p.tx, p.ty = p.target.x, p.target.y end

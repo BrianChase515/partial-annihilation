@@ -225,6 +225,18 @@ local function script(minutes)
   c.twin.dashCd = 0
   game:keypressed("space"); run(0.05)
   check("Afterburner shortens the dash recharge", c.twin.dashCd < 2.2 and c.twin.dashCd > 1.5, string.format("%.2f s", c.twin.dashCd))
+  -- Flak Mk II shoots an incoming shell down
+  CMD.byKey.flak2.apply(w, c)
+  local enT
+  for t = 2, w.np do if w:hostile(t, 1) then enT = t; break end end
+  local shell = { x = c.x + 260, y = c.y, sx = c.x + 260, sy = c.y, tx = c.x, ty = c.y, speed = 60, damage = 85, splash = 55,
+    team = enT, weapon = { ballistic = true, splash = 55, targets = { land = true } } }
+  w.projectiles[#w.projectiles + 1] = shell
+  game:keypressed("e"); run(0.5)
+  c.reload = 0
+  TWm.fire(w, c, shell.x - 10, shell.y)
+  run(0.6)
+  check("Flak Mk II bursts an incoming shell", shell.dead == true, tostring((c.twin.intercepts or 0)) .. " shot down")
   game:keypressed("q"); run(0.5)
   -- shots at him are aimed (non-homing): spawn an enemy tank beside him and let it shoot
   local en
@@ -246,6 +258,16 @@ local function script(minutes)
   game:mousepressed(60, rowY, 1); game:mousereleased(60, rowY, 1)
   check("clicking a group's row selects it", game.twinSel == 4, tostring(game.twinSel))
   love.mouse.setPosition(8 + 236 - 26, UI2.TOP_H + 8 + 44 + 2 * 54 + 25) -- (group 3's ring, for the screenshot)
+  -- poke his portrait: he gets ruder the more you do it
+  local fr = game.twinFaceRect
+  local said = {}
+  for k = 1, 6 do
+    game:mousepressed(fr.x + fr.w / 2, fr.y + fr.h / 2, 1); game:mousereleased(fr.x + fr.w / 2, fr.y + fr.h / 2, 1)
+    said[k] = game.twinQuip and game.twinQuip.text
+  end
+  check("poking the portrait gets a reaction, then a ruder one", said[1] and said[6] and said[1] ~= said[6], tostring(said[6]))
+  pending = "twinsmoke_poke.png"
+  frame(); frame()
   -- the portrait badly busted up (then patched up again)
   local hp0 = c.hp
   c.hp = c.maxhp * 0.12

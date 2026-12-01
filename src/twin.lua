@@ -32,8 +32,9 @@ TW.WEAPONS = {
   flak = {
     key = "flak", name = "Flak", hotkey = "E", damage = 40, reload = 0.3, speed = 950, range = 440, splash = 55, burst = true,
     targets = { air = true }, col = { 0.55, 0.9, 1 },
-    mk2 = { dmg = 1.4, splash = 1.5 },
+    mk2 = { dmg = 1.4, splash = 1.5 }, -- (and its bursts shoot down enemy shells and shots: see intercept())
     desc = "Bursts at the cursor. Use on aircraft; it does nothing to the ground.",
+    descMk2 = "Bursts at the cursor: aircraft, and the shells, bombs and rockets coming at you - burst them in the air.",
   },
   rockets = {
     key = "rockets", name = "Rockets", hotkey = "R", damage = 46, salvo = 3, spread = 0.11, reload = 1.7, speed = 390, range = 330, splash = 50,
@@ -146,8 +147,8 @@ function TW.report(world)
       table.sort(parts, function(a, b) return a[2] > b[2] end)
       local ps = {}
       for i = 1, math.min(6, #parts) do ps[#ps + 1] = string.format("%s=%d", parts[i][1], parts[i][2]) end
-      print(string.format("TWINSTAT T%d %s L%d kills %d dealt %d dashes %d retreats %d | taken %s", t, c.alive and "alive" or "DEAD",
-        c.clevel or 0, c.twin.kills, c.twin.dealt or 0, c.twin.dashes or 0, c.twin.retreats or 0, table.concat(ps, " ")))
+      print(string.format("TWINSTAT T%d %s L%d kills %d dealt %d dashes %d retreats %d shotdown %d | taken %s", t, c.alive and "alive" or "DEAD",
+        c.clevel or 0, c.twin.kills, c.twin.dealt or 0, c.twin.dashes or 0, c.twin.retreats or 0, c.twin.intercepts or 0, table.concat(ps, " ")))
     end
   end
 end
@@ -219,6 +220,7 @@ function TW.fire(world, e, ax, ay)
       speed = w.speed * (1 - 0.04 * (k - 1)), damage = dmg, splash = g.splash, team = e.team,
       weapon = w, tw = w, source = e, hits = w.targets, burst = w.burst,
       hitsAir = m.hitsAir, -- (Flak Mount: every gun hits aircraft too)
+      intercept = g.mk and w.key == "flak" or nil, -- (Flak Mk II: point defence)
     }
   end
   e.reload = g.reload / (1 + 0.04 * L)
@@ -275,7 +277,26 @@ local function hitOne(world, p, o)
   bounty(world, p.source, o)
 end
 
+-- Flak Mk II: a burst also destroys the enemy's shells, bombs and shots caught in it
+local function intercept(world, p, x, y)
+  local r = p.splash + 10
+  local n = 0
+  for _, q in ipairs(world.projectiles) do
+    -- (shells, bombs and rockets - anything that bursts - and very heavy shots; ordinary
+    -- bullets and tank rounds still have to be dodged)
+    if q ~= p and not q.dead and q.team and world:hostile(q.team, p.team) and not q.melee
+      and ((q.splash or 0) > 0 or (q.damage or 0) >= 60) and U.dist2(q.x, q.y, x, y) < r * r then
+      q.dead = true
+      n = n + 1
+      world.effects[#world.effects + 1] = { kind = "hit", x = q.x, y = q.y, t = 0, life = 0.25, size = 8 }
+    end
+  end
+  local src = p.source
+  if n > 0 and src and src.twin then src.twin.intercepts = (src.twin.intercepts or 0) + n end
+end
+
 local function explode(world, p, x, y, direct)
+  if p.intercept then intercept(world, p, x, y) end
   if p.splash > 0 then
     world:query(x, y, p.splash + 30, function(o)
       if canHitAimed(world, p, o) then
@@ -525,6 +546,34 @@ function TW.botThink(world, e, dt)
   b.dodgeScan = (b.dodgeScan or 0) - dt
   if b.dodgeScan <= 0 then
     b.dodgeScan = 0.1
+    -- with Flak Mk II he bursts the heavy stuff coming at him out of the air (when flak is in
+    -- hand, or there's time to swap to it)
+    local hasFlak2 = tw.wl and (tw.wl.flak or 1) >= 2
+    if hasFlak2 and not (b.icptUntil and world.time < b.icptUntil) and math.random() < b.dodge then
+      for _, p in ipairs(world.projectiles) do
+        if not p.dead and p.team and world:hostile(p.team, e.team) and not p.melee
+          and ((p.splash or 0) > 0 or (p.damage or 0) >= 60) and (p.damage or 0) >= 35 then
+          local tx, ty = p.tx, p.ty
+          local d = U.dist(p.x, p.y, e.x, e.y)
+          local towardMe = U.dist2(tx, ty, e.x, e.y) < (e.def.radius + (p.splash or 0) + 20) ^ 2
+          if d < 420 and d > 90 and towardMe then
+            local tImp = U.dist(p.x, p.y, tx, ty) / math.max(60, p.speed)
+            local ready = tw.weapon == "flak" and e.reload <= 0.05
+            if ready or (tImp > TW.SWAP + 0.35 and e.reload <= TW.SWAP) then
+              -- where the flak meets it: it closes on us while our burst flies out
+              local nx, ny = U.norm(tx - p.x, ty - p.y)
+              local t = d / (950 + p.speed)
+              local ix, iy = p.x + nx * p.speed * t, p.y + ny * p.speed * t
+              if U.dist2(ix, iy, e.x, e.y) > 70 * 70 then
+                ctl.weapon = "flak"
+                b.icptX, b.icptY, b.icptUntil, b.icptP = ix, iy, world.time + (ready and 0.15 or TW.SWAP + 0.2), p
+                break
+              end
+            end
+          end
+        end
+      end
+    end
     for _, p in ipairs(world.projectiles) do
       -- shells and bombs land on a fixed spot: step out of the blast before they arrive
       if not p.aimed and p.weapon and p.weapon.ballistic and world:hostile(p.team, e.team) then
@@ -586,6 +635,15 @@ function TW.botThink(world, e, dt)
   end
   -- aim every frame at the chosen target, leading it
   local function aim()
+    if b.icptUntil and world.time < b.icptUntil and b.icptP and not b.icptP.dead then
+      -- (bursting an incoming shell: aim where it'll be)
+      local p = b.icptP
+      local nx, ny = U.norm(p.tx - p.x, p.ty - p.y)
+      local t = U.dist(p.x, p.y, e.x, e.y) / (950 + p.speed)
+      ctl.ax, ctl.ay = p.x + nx * p.speed * t, p.y + ny * p.speed * t
+      ctl.fire = tw.weapon == "flak"
+      return
+    end
     local tgt = b.tgt
     if not tgt or not tgt.alive then
       ctl.fire = false
@@ -714,12 +772,20 @@ function TW.botThink(world, e, dt)
         local s = d
         local ok = true
         if o.key == "commander" then
-          -- a duel only when he's the stronger, or has the backing
-          -- (a duel when he's close to even, or has the backing: he's the enemy's hero too)
-          if power(e) >= power(o) * (0.95 - 0.04 * b.level) or support > danger * 1.1 then s = s - 300 else s = s + 120 end
+          -- their Commander when there's an opening - hurt, clearly outgunned, or later on when
+          -- it's even and a kill ends the game. Otherwise he's one target among many: early on
+          -- XP and their economy are worth more than a duel nobody wins
+          local ohp = o.hp / o.maxhp
+          local mine, theirs = power(e), power(o)
+          if ohp < 0.45 then s = s - 420
+          elseif mine >= theirs * 1.25 or support > danger * 1.4 + 300 then s = s - 260
+          elseif (world.time > 420 or (e.clevel or 0) >= 4) and mine >= theirs * (0.95 - 0.03 * b.level) then s = s - 180
+          else s = s + 90 end
+        elseif world.time < 480 and (o.key == "builder" or o.key == "mex" or o.key == "solar" or o.key == "seabuilder") then
+          s = s - 110 -- (early: constructors and extractors - experience, and their economy)
         end
         if o.def.domain == "air" then s = s - 140 end
-        if o.def.weapon then s = s - 80 end
+        if o.def.weapon and o.key ~= "commander" then s = s - 80 end
         -- under their towers: only with an army there to take them
         if not b.retreat then
           local cover = towerCover(world, e.team, o.x, o.y)
@@ -745,7 +811,9 @@ function TW.botThink(world, e, dt)
   local ea, er = math.random() * math.pi * 2, math.sqrt(math.random()) * (16 + (10 - b.level) * 3.5)
   b.errX, b.errY = math.cos(ea) * er, math.sin(ea) * er
   b.leadJ = 0.55 + math.random() * (0.35 + 0.03 * b.level)
-  if tgt then
+  if b.icptUntil and world.time < b.icptUntil then
+    -- (mid-intercept: keep the flak in hand)
+  elseif tgt then
     local want = pickWeapon(tgt)
     if want ~= tw.weapon then ctl.weapon = want end
   elseif tw.weapon ~= "cannon" then
@@ -1557,6 +1625,7 @@ function TW.drawFace(game, c, x, y, s)
   local tr, tg, tb = R.teamColor(c.team)
   local ouch = now - (f.ouch or -99) < 0.18
   local grin = stage < 5 and now - (f.grin or -99) < 1.2
+  local annoyed = now - (f.annoy or -99) < 1.2 -- (you poked him)
   -- the screen: near black, a red under-glow, scanlines
   lg.setColor(0.025, 0.02, 0.025)
   lg.rectangle("fill", x, y, s, s, 6)
@@ -1615,9 +1684,9 @@ function TW.drawFace(game, c, x, y, s)
     local look = 0
     if c.hitFrom and now - c.hitFrom.t < 1.2 then look = U.clamp((c.hitFrom.x - c.x) / 200, -1, 1) * 0.025 end
     local flick = stage >= 3 and love.math.noise(now * 9, 3) < 0.2 + 0.1 * stage
-    local thin = tw and tw.dashT and tw.dashT > 0
+    local thin = (tw and tw.dashT and tw.dashT > 0) or annoyed
     local shape = thin and EYE_THIN or EYE
-    local hot = ouch or grin
+    local hot = ouch or grin or annoyed
     local pulse = 0.85 + 0.15 * math.sin(now * 3)
     for k = -1, 1, 2 do
       local dead = stage >= 4 and k == -1 -- (the left optic is out once he's badly hurt)
@@ -1943,6 +2012,50 @@ function TW.drawCommanders(game)
   game.scoreBottom = y + bh
 end
 
+-- poke his portrait and he lets you know about it (each click within a few seconds of the last
+-- winds him up further, the way RTS units always have)
+TW.FACE_LINES = {
+  "Eyes on the battlefield.",
+  "What.",
+  "I'm a little busy getting shot at here.",
+  "Stop tapping the glass.",
+  "Do you poke your toaster like this too?",
+  "Fuck off, I'm working.",
+  "Touch me again and the next nuke lands on YOUR house.",
+  "Christ almighty. LEAVE. ME. ALONE.",
+  "I will self-destruct out of pure spite. Try me.",
+  "Fuck. Off.",
+}
+TW.FACE_HURT = {
+  "I'm literally on fire, you absolute ass.",
+  "Oh sure, poke the guy who's leaking oil.",
+  "Not now, I'm fucking DYING.",
+  "Get me to the pod or get your finger off me.",
+}
+
+function TW.faceClick(game, x, y)
+  local r = game.twinFaceRect
+  if not r or x < r.x or x > r.x + r.w or y < r.y or y > r.y + r.h then return false end
+  local c = game.world.teams[1].commander
+  if not c or not c.alive or not c.twin then return true end
+  local f = c.twin.face
+  local now = love.timer.getTime()
+  if now - (f.pokeT or -99) > 4 then f.pokes = 0 end
+  f.pokes, f.pokeT = (f.pokes or 0) + 1, now
+  local line
+  if c.hp < c.maxhp * 0.35 then
+    line = TW.FACE_HURT[(f.pokes - 1) % #TW.FACE_HURT + 1]
+  else
+    local n = #TW.FACE_LINES
+    local i = f.pokes <= n and f.pokes or (n - 4 + (f.pokes - n - 1) % 5)
+    line = TW.FACE_LINES[i]
+  end
+  game.twinQuip = { text = line, t = now }
+  f.annoy = game.world.time
+  f.shake = math.min(1, (f.shake or 0) + 0.35)
+  return true
+end
+
 -- the bar: stats | face | guns | dash | nuke, centred as one group right of the minimap
 function TW.drawHUD(game, L)
   local lg = love.graphics
@@ -1996,6 +2109,24 @@ function TW.drawHUD(game, L)
   -- the face
   local fx = sx + statW + gap
   TW.drawFace(game, c, fx, y0, s)
+  game.twinFaceRect = { x = fx, y = y0, w = s, h = s }
+  -- what he said when you poked him
+  local q = game.twinQuip
+  if q and love.timer.getTime() - q.t < 3 and c.alive then
+    local a = math.min(1, (3 - (love.timer.getTime() - q.t)) * 2)
+    lg.setFont(font(14))
+    local qw = math.min(420, font(14):getWidth(q.text) + 28)
+    local _, wl = font(14):getWrap(q.text, qw - 24)
+    local qh = #wl * font(14):getHeight() + 16
+    local qx, qy = math.floor(fx + s / 2 - qw / 2), L.panelY - qh - 18
+    lg.setColor(0.08, 0.04, 0.04, 0.92 * a)
+    lg.rectangle("fill", qx, qy, qw, qh, 8)
+    lg.polygon("fill", fx + s / 2 - 9, qy + qh, fx + s / 2 + 9, qy + qh, fx + s / 2, qy + qh + 12)
+    lg.setColor(1, 0.35, 0.25, 0.9 * a)
+    lg.rectangle("line", qx + 0.5, qy + 0.5, qw - 1, qh - 1, 8)
+    lg.setColor(1, 0.92, 0.88, a)
+    lg.printf(q.text, qx + 12, qy + 8, qw - 24, "center")
+  end
   -- guns: Q E R, the one in hand lit, its reload filling
   local wx = fx + s + gap
   lg.setFont(font(13))
@@ -2032,7 +2163,8 @@ function TW.drawHUD(game, L)
   if tw then
     lg.setFont(font(11))
     lg.setColor(0.65, 0.72, 0.8)
-    lg.printf(TW.WEAPONS[tw.weapon].desc, wx, y0 + 94, gunW)
+    local gw = TW.gun(c)
+    lg.printf((gw.mk and gw.w.descMk2) or gw.w.desc, wx, y0 + 94, gunW)
   end
   -- dash and nuke: two small cooldown tiles
   local function tile(tx, title, key, ready, label, frac, col)

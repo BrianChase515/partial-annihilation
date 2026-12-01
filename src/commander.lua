@@ -57,7 +57,7 @@ C.upgrades = {
   -- Commander Wars only: his three guns one step up (Mk II is as far as they go), and his dash
   { key = "cannon2", twin = true, name = "Cannon Mk II", desc = "Cannon: +40% damage, fires 20% faster, +15% range.",
     apply = function(w, e) e.twin.wl = e.twin.wl or {}; e.twin.wl.cannon = 2 end },
-  { key = "flak2", twin = true, name = "Flak Mk II", desc = "Flak: +40% damage and bursts half again as wide.",
+  { key = "flak2", twin = true, name = "Flak Mk II", desc = "Flak: bursts half again as wide, +40% damage - and they shoot down enemy shells, bombs and rockets caught in them.",
     apply = function(w, e) e.twin.wl = e.twin.wl or {}; e.twin.wl.flak = 2 end },
   { key = "rockets2", twin = true, name = "Rockets Mk II", desc = "Rockets: four to a salvo (was three), +15% damage, reloads 25% faster.",
     apply = function(w, e) e.twin.wl = e.twin.wl or {}; e.twin.wl.rockets = 2 end },

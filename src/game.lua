@@ -1934,6 +1934,7 @@ function G:mousepressed(x, y, button)
   if self.mercy and not self.mercy.choice then return UI.mercyClick(self, x, y, button) end
   if self.pingWheel then return end
   if self.twin and button == 1 and require("src.twin").panelClick(self, x, y) then return end
+  if self.twin and button == 1 and require("src.twin").faceClick(self, x, y) then return end
   if UI.click(self, x, y, button) then return end
   if self.twin and not self.watching then
     local c = self.world.teams[1].commander
