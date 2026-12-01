@@ -237,7 +237,7 @@ function AI:update(dt)
   if self.armyTimer <= 0 then
     self.armyTimer = 1.0
     self:thinkArmy()
-    -- (Commander Only: the Commander steers himself - src/twin.lua; the side only spends his
+    -- (Commander Wars: the Commander steers himself - src/twin.lua; the side only spends his
     -- level-ups and nukes, and follows its player's pings)
     if world.twin then require("src.twin").aiThink(self) else self:thinkCommander() end
   end
@@ -363,7 +363,12 @@ function AI:thinkCommander()
   -- 2. nuke when it's worth it
   -- (with a stockpile, one at a time: wait for the last one to land before picking the next
   -- target, or two would go at the same base)
-  if world:canNuke(c) and world.time >= (self.nextNuke or 0) then
+  -- cornered, he uses it on what's about to kill him (survival is worth more than their base),
+  -- and while he's in danger he holds his last one back for exactly that
+  local cornered = world:canNuke(c) and require("src.twin").survivalNuke(self, c)
+  if cornered then
+    Tel.note(world, "nuke", self.team, "cornered: nukes the attackers around him")
+  elseif world:canNuke(c) and world.time >= (self.nextNuke or 0) and (c.hp > c.maxhp * 0.6 or world:nukesReady(c) > 1) then
     local x, y, score = self:bestNukeTarget()
     if x and score >= (style == "aggressive" and 350 or 600) then
       world:launchNuke(c, x, y)

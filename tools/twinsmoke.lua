@@ -1,4 +1,4 @@
--- Dev tool: Commander Only with a scripted player. Starts the mode from the title screen's
+-- Dev tool: Commander Wars with a scripted player. Starts the mode from the title screen's
 -- options, drives the real input paths (keys, held fire, dash, pings, upgrades) and checks
 -- each did something, then plays on to the end and takes a screenshot of the HUD.
 -- love . --twinsmoke [minutes]   (not shipped)
@@ -27,7 +27,7 @@ local function script(minutes)
   opts.seed = 9
   local game = startFn(opts)
   local w = game.world
-  check("game is Commander Only", game.twin and w.twin ~= nil)
+  check("game is Commander Wars", game.twin and w.twin ~= nil)
   local c = w.teams[1].commander
   check("player Commander is manual", c.twin and not c.twin.bot)
   local mine = 0
@@ -80,7 +80,7 @@ local function script(minutes)
   w:damage(c, 500, nil)
   check("no damage mid-dash", c.hp == hp)
   c.dashInvuln = nil
-  -- looking around: peek with the right button, then the minimap, then C to come back
+  -- looking around: peek with the right button
   local UI = require("src.ui")
   local function camOff()
     local vw, vh = game:viewSize()
@@ -95,28 +95,106 @@ local function script(minutes)
   PAD.vmouse[2] = nil
   run(2)
   check("right button peeks, then comes back", peekOff > 250 and camOff() < 200, string.format("peek %d back %d", peekOff, camOff()))
+  -- the view is locked: the wheel doesn't zoom, the minimap doesn't move it
+  local z0 = game.cam.zoom
+  game:wheelmoved(0, -3)
+  check("zoom is locked", game.cam.zoom == z0)
   local mmx, mmy = 10 + 4, vh - UI.PANEL_H + 10 + 4
-  game:mousepressed(mmx, mmy, 1)
-  game:mousereleased(mmx, mmy, 1)
-  run(1)
-  local freeOff = camOff()
-  check("minimap click looks away and stays", game.twinFree and freeOff > 600, string.format("off %d", freeOff))
-  game:keypressed("c"); run(1.5)
-  check("C brings the camera back", not game.twinFree and camOff() < 200, string.format("off %d", camOff()))
-  game:mousepressed(mmx, mmy, 1); game:mousereleased(mmx, mmy, 1); run(0.5)
-  w:damage(c, 50, nil); run(0.5)
-  check("a hit brings the camera back", not game.twinFree)
-  -- pings
-  game:keypressed("f"); run(1.5)
+  game:mousepressed(mmx, mmy, 1); game:mousereleased(mmx, mmy, 1); run(1)
+  check("minimap click doesn't move the camera", camOff() < 200, string.format("off %d", camOff()))
+  -- an army to order about (the side's own: wait until it has a dozen)
+  for _ = 1, 40 do
+    local n = 0
+    for _, u in ipairs(w.entities) do if u.alive and u.team == 1 and u.twinGroup then n = n + 1 end end
+    if n >= 12 then break end
+    run(5)
+  end
+  local ai
+  for _, a in ipairs(game.ais) do if a.team == 1 then ai = a end end
+  local groups = {}
+  for _, u in ipairs(w.entities) do if u.alive and u.team == 1 and u.twinGroup then groups[u.twinGroup] = (groups[u.twinGroup] or 0) + 1 end end
+  check("units sorted into four groups", groups[1] and groups[2] and groups[3] and groups[4],
+    string.format("%s/%s/%s/%s", tostring(groups[1]), tostring(groups[2]), tostring(groups[3]), tostring(groups[4])))
+  -- Alt: on open ground = move, to group 2 only
+  game:keypressed("2")
+  check("2 selects group 2", game.twinSel == 2)
+  -- (an empty bit of ground near him)
+  local px, py = c.x + 160, c.y + 60
+  for k = 0, 23 do
+    local ang, r = k * 0.9, 120 + (k % 4) * 50
+    local qx, qy = c.x + math.cos(ang) * r, c.y + math.sin(ang) * r
+    local busy = false
+    w:query(qx, qy, 90, function(o) if o.alive and U.dist(qx, qy, o.x, o.y) < 90 + o.def.radius then busy = true end end)
+    if not busy then px, py = qx, qy; break end
+  end
+  local gx, gy = game:worldToScreen(px, py)
+  love.mouse.setPosition(gx, gy)
+  game:keypressed("lalt")
   local pg = w.twin.pings[w.ally[1]]
-  check("F pings attack", pg and pg.kind == "attack" and pg.done)
-  run(60)
-  game:keypressed("g"); run(1.5)
+  check("Alt on ground = move", pg and pg.kind == "move" and pg.sel == 2)
+  local wrongGroup = false
+  for _, q in ipairs(ai.twinPending or {}) do if q.u.twinGroup ~= 2 then wrongGroup = true end end
+  check("only group 2 hears it", not wrongGroup and #(ai.twinPending or {}) > 0, #(ai.twinPending or {}) .. " pending")
+  run(5)
+  -- Alt on one of ours = defend it; on an enemy = attack it
+  game:keypressed("`")
+  local friend
+  for _, u in ipairs(w.entities) do if u.alive and u.team == 1 and u.def.building then friend = u; break end end
+  local fx, fy = game:worldToScreen(friend.x, friend.y)
+  love.mouse.setPosition(fx, fy)
+  game:keypressed("lalt")
   pg = w.twin.pings[w.ally[1]]
-  check("G calls guards", pg and pg.kind == "rally" and pg.done, "guards " .. tostring(pg and pg.n))
-  game:keypressed("h"); run(1.5)
+  check("Alt on a friendly = defend", pg and pg.kind == "defend" and pg.sel == "all")
+  local en
+  for t = 2, w.np do if w:hostile(t, 1) then en = t; break end end
+  local foe = w:spawn("tank", en, c.x + 220, c.y, 1)
+  run(0.1)
+  w:updateFog(true)
+  local ex, ey = game:worldToScreen(foe.x, foe.y)
+  love.mouse.setPosition(ex, ey)
+  game:keypressed("lalt")
   pg = w.twin.pings[w.ally[1]]
-  check("H sends the army home", pg and pg.kind == "defend" and pg.done, "units " .. tostring(pg and pg.n))
+  check("Alt on an enemy = attack", pg and pg.kind == "attack", pg and pg.kind)
+  if foe.alive then w:remove(foe) end
+  -- the orders wheel: hold Tab, point at "Attack", let go
+  game:keypressed("3")
+  PAD.vheld.tab = true
+  game:keypressed("tab")
+  run(0.2)
+  check("Tab opens the wheel (and slows the game)", game.twinWheel ~= nil)
+  local W2, H2 = love.graphics.getDimensions()
+  local ai4 = 4 -- (Attack: the 4th entry, straight down)
+  local a = (ai4 - 1) / #require("src.twin").DOCTRINES * math.pi * 2 - math.pi / 2
+  love.mouse.setPosition(W2 / 2 + math.cos(a) * 120, H2 / 2 - 40 + math.sin(a) * 120)
+  run(0.2)
+  PAD.vheld.tab = nil
+  run(0.2)
+  check("letting go gives the order", not game.twinWheel and ai.groupDoctrine and ai.groupDoctrine[3] == "attack",
+    tostring(ai.groupDoctrine and ai.groupDoctrine[3]))
+  run(8)
+  local onIt = 0
+  for _, u in ipairs(w.entities) do if u.alive and u.team == 1 and u.twinGroup == 3 and u.twinDoc == "attack" then onIt = onIt + 1 end end
+  check("group 3 takes up the attack", onIt > 0, onIt .. " units")
+  -- flee: a second's charge, then home; then two minutes to wait
+  local hx, hy = w:homeOf(1)
+  c.x, c.y = hx + 900, hy
+  game:keypressed("f")
+  run(1.4)
+  check("F flees home", U.dist(c.x, c.y, hx, hy) < 60 and (c.twin.fleeCd or 0) > 100, string.format("%d from home", U.dist(c.x, c.y, hx, hy)))
+  -- only the drop pod heals him
+  c.x, c.y = hx + 900, hy
+  w:damage(c, 800, nil); run(0.3)
+  local hp1 = c.hp
+  c.hp = c.hp + 300 -- (as if a constructor or a repair zone had patched him)
+  run(0.2)
+  check("nothing but the pod heals him", c.hp <= hp1 + 0.5, string.format("%d -> %d", hp1, c.hp))
+  c.x, c.y = hx, hy
+  run(0.1)
+  -- a nuke costs him a quarter
+  c.dashInvuln = nil
+  local hp2 = c.hp
+  w:detonate({ tx = c.x + 40, ty = c.y, src = nil })
+  check("a nuke takes a quarter", math.abs((hp2 - c.hp) - c.maxhp * 0.25) < 30, string.format("%d -> %d", hp2, c.hp))
   -- shots at him are aimed (non-homing): spawn an enemy tank beside him and let it shoot
   local en
   for t = 2, w.np do if w:hostile(t, 1) then en = t; break end end

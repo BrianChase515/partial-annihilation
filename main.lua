@@ -154,7 +154,7 @@ function love.load(args)
     end
   end
   for i, a in ipairs(args or {}) do
-    -- Commander Only: every Commander steered by the twin-stick bot, every side by AI v2
+    -- Commander Wars: every Commander steered by the twin-stick bot, every side by AI v2
     -- love . --twintest <minutes> <seed> <size> <2|4|2v2> <level>
     if a == "--twintest" then
       autotest = { minutes = tonumber(args[i + 1]) or 15, seed = tonumber(args[i + 2]) or 5, size = tonumber(args[i + 3]) or 96 }

@@ -154,7 +154,7 @@ function P.pressed(j, b)
   pad = j
   P.active = true
   local g = game()
-  -- Commander Only: the sticks steer and aim him; buttons are dash, guns and pings (src/twin.lua)
+  -- Commander Wars: the sticks steer and aim him; buttons are dash, guns and pings (src/twin.lua)
   if g and g.twin and not overlay(g) and not g.watching and not g:resultShowing() and require("src.twin").padPressed(g, b) then return end
   local sch = SCHEMES[modeOf(g)]
   if b == "a" then return click(1, true) end
@@ -302,6 +302,7 @@ local function glyph(lg, R, name, x, y)
 end
 
 function P.hintList(g)
+  if g and g.twin and not overlay(g) then return require("src.twin").PAD_HINTS end
   local sch = SCHEMES[modeOf(g)]
   if not g or overlay(g) then
     return { { "LS", "Pointer" }, { "A", "Click" }, { "B", "Back" }, { "Start", "Menu" } }

@@ -18,7 +18,7 @@ D.MODE_VERSIONS = {
   coh = { "0.4", "Squads, leader skills, capture points and tickets - and War is Hell. Still being balanced." },
   twin = { "0.1", "Prototype: Annihilation where you steer only your Commander, twin-stick style, and the computer runs every base." },
 }
-D.MODE_NAMES = { rts = "Annihilation", arena = "Commander Arena", craft = "Commander Craft", coh = "Commander of Heroes", twin = "Commander Only" }
+D.MODE_NAMES = { rts = "Annihilation", arena = "Commander Arena", craft = "Commander Craft", coh = "Commander of Heroes", twin = "Commander Wars" }
 
 D.units = {
   commander = {

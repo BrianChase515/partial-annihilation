@@ -1,4 +1,4 @@
--- Commander Only (an Annihilation variant, prototype): you steer just your Commander, twin-stick
+-- Commander Wars (an Annihilation variant, prototype): you steer just your Commander, twin-stick
 -- style, while the computer plays the whole RTS for every side - yours included. Every
 -- Commander (yours and the computer's) carries three switchable guns:
 --   Q  Cannon   fast shells: the all-rounder against units and other Commanders
@@ -20,63 +20,62 @@ TW.SWAP = 0.28 -- seconds to change guns
 TW.ZOOM = 1.3
 
 TW.ORDER = { "cannon", "flak", "rockets" }
+-- (rock-paper-scissors: Cannon beats Commanders and light, fast units; Rockets beat buildings,
+-- armour and ships; Flak beats aircraft. The wrong gun for the job is clearly worse)
 TW.WEAPONS = {
   cannon = {
-    key = "cannon", name = "Cannon", hotkey = "Q", damage = 38, reload = 0.42, speed = 760, range = 340, splash = 0,
-    targets = { land = true, sea = true }, cmdMul = 1.25, col = { 1, 0.85, 0.4 },
-    desc = "Fast shells. Best against units and Commanders.",
+    key = "cannon", name = "Cannon", hotkey = "Q", damage = 30, reload = 0.28, speed = 840, range = 360, splash = 0,
+    targets = { land = true, sea = true }, cmdMul = 1.3, lightMul = 1.3, bldMul = 0.5, heavyMul = 0.75, col = { 1, 0.85, 0.4 },
+    desc = "Rapid and accurate. Use on Commanders and light, fast units; weak on buildings and armour.",
   },
   flak = {
     key = "flak", name = "Flak", hotkey = "E", damage = 40, reload = 0.3, speed = 950, range = 440, splash = 55, burst = true,
     targets = { air = true }, col = { 0.55, 0.9, 1 },
-    desc = "Bursts at the cursor. Shreds aircraft; useless on the ground.",
+    desc = "Bursts at the cursor. Use on aircraft; it does nothing to the ground.",
   },
   rockets = {
-    key = "rockets", name = "Rockets", hotkey = "R", damage = 105, reload = 1.45, speed = 430, range = 400, splash = 46,
-    targets = { land = true, sea = true }, bldMul = 2.2, heavyMul = 1.35, lightMul = 0.55, col = { 1, 0.5, 0.3 },
-    desc = "Slow and heavy. Breaks buildings and armour; easy to dodge.",
+    key = "rockets", name = "Rockets", hotkey = "R", damage = 46, salvo = 3, spread = 0.11, reload = 1.7, speed = 390, range = 330, splash = 50,
+    targets = { land = true, sea = true }, bldMul = 2.5, heavyMul = 1.5, cmdMul = 0.8, lightMul = 0.4, col = { 1, 0.5, 0.3 },
+    desc = "A slow three-rocket salvo. Use on buildings, tanks and ships; light units slip it.",
   },
 }
 for _, w in pairs(TW.WEAPONS) do w.minRange = 0 end
 
 TW.HELP = [[
-COMMANDER ONLY  (prototype)
+COMMANDER WARS  (prototype)
 
 You are the Commander. The computer runs the whole war around you - every base and army,
-yours included. Keep him alive: when he dies, your side loses.
+yours included. Keep him alive: when he dies, your side loses. Only his drop pod repairs him.
 
 MOVE AND SHOOT
-  WASD or the arrow keys    move
-  Mouse                     aim       Left button (hold)   fire
-  Space (or Shift)          dash: a short burst nothing can hurt; about 3 s to recharge
-  Shots fly where they're aimed and hit the first enemy in the way. Shots at a Commander
-  are aimed at where he'll be - keep moving and they miss. Shells land on a spot: step out.
+  WASD or arrows   move              Mouse   aim         Left button (hold)   fire
+  Space            dash: a burst straight through units that nothing can hurt (3 s to recharge)
+  F                flee: a second's charge, then he's home at his drop pod (once every 2 minutes)
+  Right button     look ahead toward the pointer (hold); the view is otherwise locked on him
+  Shots fly where they're aimed and hit the first enemy in the way. Shots at a Commander are
+  aimed at where he'll be - keep moving and they miss. Shells land on a spot: step out.
 
 THREE GUNS
-  Q  Cannon    fast shells; the all-rounder, best against units and Commanders
-  E  Flak      bursts at the cursor; shreds aircraft, does nothing to the ground
-  R  Rockets   slow and heavy; breaks buildings and armour, weak on light units
-  Tab cycles. Swapping takes a moment.
+  Q  Cannon    rapid, accurate: Commanders and light, fast units. Weak on buildings and armour
+  E  Flak      bursts at the cursor: aircraft only
+  R  Rockets   slow three-rocket salvo: buildings, tanks and ships. Light units slip it
 
-LOOKING AROUND
-  Hold right (or middle) button   look ahead toward the pointer; let go to come back
-  Click or drag the minimap       look anywhere; C (or taking a hit) brings the camera back
-  Mouse wheel                     zoom
-
-YOUR SIDE
-  F  attack here (at the cursor)      G  nearby units guard you for 90 s
-  H  everyone back to defend the base Right-click the minimap: attack there
-  Flak trucks ride with you once your side has some; units close by cover you when you're hurt.
-  Your kills pay your side 30% of their metal and 12% of their energy.
+YOUR ARMY (over the radio - a few miss the call, some finish their fight first)
+  Who hears:  1-4 a group   5 a quarter   6 half (the side picks the groups best placed)   ` everyone
+  Hold Tab     the orders wheel (the game slows): Free to act, Guard me, Guard the base,
+               Attack, Hunt their Commander, Raid their economy - a standing order for that group
+  Alt          ping at the cursor: an enemy = attack it, one of ours = defend it, ground = move there
+  G / H        guard me / defend the base (pings)
+  A ping is an errand: units that hear it do that for a minute or so, then go back to their
+  standing order. Every unit belongs to one of four mixed groups (land, air and sea together).
 
 LEVELS
-  He levels from kills, as in Annihilation:  Z / X  pick an upgrade,  N  nuke at the cursor (level 5+).
-  He repairs only at home (his drop pod).
+  Z / X  pick an upgrade       N  nuke at the cursor (level 5+; a nuke costs a Commander a quarter)
 
-CONTROLLER
-  Left stick move   Right stick aim + fire (or hold RT)   A dash   LB / RB switch guns
-  X / Y / B  Cannon / Flak / Rockets   D-pad up / left / down  attack / guard / defend
-  D-pad right  take an upgrade   Back  camera back to him
+CONTROLLER (Xbox, PlayStation, Steam Deck)
+  Left stick move    Right stick aim + fire (or RT)    LT look ahead    A dash    B flee
+  Y ping (hold: orders wheel)   X / LB / RB guns   D-pad < > who hears   ^ guard me   v defend base
+  View / L3  upgrades    R3  nuke    Start  menu
 
 Esc: menu    F1: close this]]
 
@@ -85,6 +84,13 @@ TW.BOUNTY = { metal = 0.3, energy = 0.12 }
 
 ---------------------------------------------------------------------------
 -- Setup
+
+-- only the drop pod heals a Commander here: any health he gained since his last update that
+-- didn't come from a level-up (his max health changing) is taken back before the pod's own repair
+function TW.clampHeal(e)
+  local tw = e.twin
+  if tw.hpMark and e.maxhp == tw.markMax and e.hp > tw.hpMark then e.hp = tw.hpMark end
+end
 
 -- what hurts the Commanders (for tuning: --twintest prints it)
 function TW.noteDamage(world, o, amount, attacker)
@@ -169,13 +175,19 @@ function TW.fire(world, e, ax, ay)
   local dmg = w.damage * (1 + 0.06 * L) * (m.dmg or 1)
   local life = range
   if w.burst then life = U.clamp(len, 60, range) end -- flak bursts at the aim point
-  local sx, sy = e.x + dx * 14, e.y + dy * 14
-  world.projectiles[#world.projectiles + 1] = {
-    aimed = true, x = sx, y = sy, sx = sx, sy = sy, tx = sx + dx * life, ty = sy + dy * life, dx = dx, dy = dy, left = life,
-    speed = w.speed, damage = dmg, splash = math.max(w.splash, m.splash or 0), team = e.team,
-    weapon = w, tw = w, source = e, hits = w.targets, burst = w.burst,
-    hitsAir = m.hitsAir, -- (Flak Mount: every gun hits aircraft too)
-  }
+  local n = w.salvo or 1
+  for k = 1, n do
+    -- (a salvo fans out a little)
+    local a = n > 1 and (k - (n + 1) / 2) * (w.spread or 0) or 0
+    local ddx, ddy = dx * math.cos(a) - dy * math.sin(a), dx * math.sin(a) + dy * math.cos(a)
+    local sx, sy = e.x + ddx * 14, e.y + ddy * 14
+    world.projectiles[#world.projectiles + 1] = {
+      aimed = true, x = sx, y = sy, sx = sx, sy = sy, tx = sx + ddx * life, ty = sy + ddy * life, dx = ddx, dy = ddy, left = life,
+      speed = w.speed * (1 - 0.04 * (k - 1)), damage = dmg, splash = math.max(w.splash, m.splash or 0), team = e.team,
+      weapon = w, tw = w, source = e, hits = w.targets, burst = w.burst,
+      hitsAir = m.hitsAir, -- (Flak Mount: every gun hits aircraft too)
+    }
+  end
   e.reload = w.reload / (m.rof or 1) / (1 + 0.04 * L)
   e.turret = math.atan2(dy, dx)
   e.flash = 0.08
@@ -218,10 +230,10 @@ local function hitOne(world, p, o)
   local dmg = p.damage
   local w = p.tw
   if w then
-    if o.def.building and w.bldMul then dmg = dmg * w.bldMul
-    elseif w.heavyMul and ((o.def.hp or 0) >= 600 or o.key == "commander") then dmg = dmg * w.heavyMul
-    elseif w.lightMul and (o.def.hp or 0) < 300 then dmg = dmg * w.lightMul end
-    if w.cmdMul and o.key == "commander" then dmg = dmg * w.cmdMul end
+    if o.def.building then dmg = dmg * (w.bldMul or 1)
+    elseif o.key == "commander" then dmg = dmg * (w.cmdMul or 1)
+    elseif (o.def.hp or 0) >= 600 or o.def.domain == "sea" or o.def.domain == "sub" then dmg = dmg * (w.heavyMul or 1)
+    elseif (o.def.hp or 0) < 300 then dmg = dmg * (w.lightMul or 1) end
   end
   local hp0 = o.hp
   world:damage(o, dmg, p.source)
@@ -325,12 +337,33 @@ function TW.updateCommander(world, e, dt)
   tw.dashCd = math.max(0, tw.dashCd - dt)
   tw.swap = math.max(0, tw.swap - dt)
   e.reload = math.max(0, (e.reload or 0) - dt)
+  tw.fleeCd = math.max(0, (tw.fleeCd or 0) - dt)
+  if ctl.flee then TW.flee(world, e); ctl.flee = nil end
+  if tw.fleeT then
+    -- charging the jump home: he can't move or shoot
+    tw.fleeT = tw.fleeT - dt
+    if tw.fleeT <= 0 then
+      tw.fleeT = nil
+      tw.fleeCd = TW.FLEE.cooldown
+      tw.flees = (tw.flees or 0) + 1
+      world.effects[#world.effects + 1] = { kind = "boom", x = e.x, y = e.y, t = 0, life = 0.5, size = 40 }
+      e.x, e.y = world:homeOf(e.team)
+      e.path, e.destX, e.destY = nil, nil, nil
+      tw.vx, tw.vy = 0, 0
+      world.effects[#world.effects + 1] = { kind = "levelup", x = e.x, y = e.y, t = 0, life = 0.8, size = 40 }
+      if tw.botS then tw.botS.t, tw.botS.navAt = 0, 0 end
+    end
+    ctl.dash, ctl.weapon = nil, nil
+    tw.hpMark, tw.markMax = e.hp, e.maxhp
+    return
+  end
   if ctl.weapon and ctl.weapon ~= tw.weapon and TW.WEAPONS[ctl.weapon] then
     tw.weapon, tw.swap = ctl.weapon, TW.SWAP
     e.reload = math.max(e.reload, TW.SWAP)
   end
   ctl.weapon = nil
   local px, py = e.x, e.y
+  e.phasing = (tw.dashT and tw.dashT > 0) or nil -- (through units while dashing: W:separate)
   if tw.dashT and tw.dashT > 0 then
     tw.dashT = tw.dashT - dt
     moveBy(world, e, tw.dashX * TW.DASH.speed, tw.dashY * TW.DASH.speed, dt)
@@ -373,6 +406,7 @@ function TW.updateCommander(world, e, dt)
   end
   f.lastHp = e.hp
   f.shake = math.max(0, f.shake - dt * 2.5)
+  tw.hpMark, tw.markMax = e.hp, e.maxhp
 end
 
 ---------------------------------------------------------------------------
@@ -400,7 +434,8 @@ TW.strength = strength
 
 local function pickWeapon(o)
   if o.def.domain == "air" then return "flak" end
-  if o.def.building or (o.def.hp or 0) >= 600 then return "rockets" end
+  if o.key == "commander" then return "cannon" end
+  if o.def.building or (o.def.hp or 0) >= 600 or o.def.domain == "sea" then return "rockets" end
   return "cannon"
 end
 
@@ -572,6 +607,8 @@ function TW.botThink(world, e, dt)
       b.rx, b.ry = ai:escapePoint(e)
     else
       b.rx, b.ry = homeX, homeY
+      -- far out and in trouble: jump home (his flee, every two minutes) rather than run
+      if (tw.fleeCd or 0) <= 0 and U.dist2(e.x, e.y, homeX, homeY) > 900 * 900 and (danger > 0 or hpf < 0.5) then ctl.flee = true end
     end
   elseif b.retreat then
     -- he only repairs at home: once home is quiet again, that's where he goes; out of the fight
@@ -597,19 +634,40 @@ function TW.botThink(world, e, dt)
       end
     end
     local mx, my = world.map.w * world.T / 2, world.map.h * world.T / 2
-    if world.time > 150 and n >= 4 then
+    -- (he leads: with his army, a step ahead of it, and out from the start - he levels by fighting)
+    local push = 0.6 + 0.08 * b.level
+    if world.time > 75 and n >= 3 then
       local ax, ay = sx / n, sy / n
-      local bx, by = U.norm(homeX - ax, homeY - ay)
-      b.fx, b.fy = ax + bx * 140, ay + by * 140
+      local bx, by = U.norm(mx - ax, my - ay)
+      b.fx, b.fy = ax + bx * 60 * push, ay + by * 60 * push
     else
-      b.fx, b.fy = homeX + (mx - homeX) * 0.18, homeY + (my - homeY) * 0.18
+      b.fx, b.fy = homeX + (mx - homeX) * (0.25 + 0.04 * b.level), homeY + (my - homeY) * (0.25 + 0.04 * b.level)
+    end
+    -- healthy and nothing to do: go hunting - the nearest thing of theirs he knows about that
+    -- isn't under towers or guarded by more than he can take (expansions, stragglers, scouts)
+    b.hunt = nil
+    if hpf > 0.85 and ai and ai.enemyUnits and world.time > 60 then
+      local units, blds = ai:enemyUnits()
+      local best, bd
+      local function consider(o)
+        if o.alive and o.def.domain ~= "sea" and o.def.domain ~= "sub" and not (o.def.building and o.def.weapon) then
+          local d = U.dist(e.x, e.y, o.x, o.y)
+          if d < 900 + 60 * b.level and U.dist2(o.x, o.y, homeX, homeY) < (1500 + 80 * b.level) ^ 2 and (not bd or d < bd) and towerCover(world, e.team, o.x, o.y) == 0
+            and strength(world, e.team, o.x, o.y, 450, true) < 700 * hpf + strength(world, e.team, o.x, o.y, 450, false) then
+            best, bd = o, d
+          end
+        end
+      end
+      for _, o in ipairs(blds or {}) do consider(o) end
+      for _, o in ipairs(units or {}) do consider(o) end
+      if best then b.hunt = best; b.fx, b.fy = best.x, best.y end
     end
     local pg = world.twin.pings[world.ally[e.team]]
-    if pg and pg.kind == "attack" and world.time < pg.untilT then b.fx, b.fy = pg.x, pg.y end
-    if pg and pg.kind == "defend" and world.time < pg.untilT then b.fx, b.fy = homeX, homeY end
+    -- (his human ally's pings: he goes there too)
+    if pg and pg.team ~= e.team and pg.kind ~= "move" and world.time < pg.untilT then b.fx, b.fy = pg.x, pg.y end
   end
   -- target: the most valuable thing in reach that's worth fighting for here
-  local look = 520
+  local look = 520 + 15 * b.level
   local towersHere = towerCover(world, e.team, e.x, e.y)
   local tgt, ts
   world:query(e.x, e.y, look, function(o)
@@ -678,7 +736,37 @@ end
 
 ---------------------------------------------------------------------------
 -- The computer side's own upgrades and nukes (AI:update calls this instead of its Commander
--- logic in this mode; the player picks his own)
+-- logic in this mode; the player picks his own), its care for its Commander, and the player's
+-- radio orders
+
+-- a nuke when he's cornered: what's about to kill him, not the richest target on the map
+function TW.survivalNuke(ai, c)
+  local w = ai.world
+  if not w:canNuke(c) then return false end
+  local CMD = require("src.commander")
+  local R = CMD.NUKE_RADIUS
+  local hpf = c.hp / c.maxhp
+  local danger = strength(w, c.team, c.x, c.y, 600, true)
+  local support = strength(w, c.team, c.x, c.y, 600, false)
+  if not (hpf < 0.55 and danger > support * 1.2 + 400) then return false end
+  -- the heaviest enemy concentration near him that the blast won't catch him in
+  local best, bx, by
+  w:query(c.x, c.y, 750, function(o)
+    if o.alive and o.team and w:hostile(o.team, c.team) and o.def.weapon and not o.def.building then
+      local d = U.dist(c.x, c.y, o.x, o.y)
+      if d > R + 90 then
+        local s = strength(w, c.team, o.x, o.y, R, true) - 2 * strength(w, c.team, o.x, o.y, R, false)
+        if not best or s > best then best, bx, by = s, o.x, o.y end
+      end
+    end
+  end)
+  if best and best > 600 then
+    w:launchNuke(c, bx, by)
+    ai.nextNuke = w.time + 20
+    return true
+  end
+  return false
+end
 
 function TW.aiThink(ai)
   local w = ai.world
@@ -686,27 +774,24 @@ function TW.aiThink(ai)
   if not c or not c.alive or c.key ~= "commander" then return end
   if not w.humanTeams[ai.team] or (w.game and w.game.opts.autotest) then
     while #c.offers > 0 do w:chooseUpgrade(c, ai:pickUpgrade(c, c.offers[1])) end
-    if w:canNuke(c) and w.time >= (ai.nextNuke or 0) then
+    if w:canNuke(c) and w.time >= (ai.nextNuke or 0) and not TW.survivalNuke(ai, c) then
       local x, y, score = ai:bestNukeTarget()
-      if x and score >= 500 then
+      -- (holding one back while he's in danger: it may be what saves him)
+      local hpf = c.hp / c.maxhp
+      if x and score >= 500 and (hpf > 0.6 or w:nukesReady(c) > 1) then
         w:launchNuke(c, x, y)
         ai.nextNuke = w.time + 30
       end
     end
   end
-  -- the player's pings steer his side's army
-  local pg = w.twin.pings[w.ally[ai.team]]
-  if pg and not pg.done and w.humanTeams[pg.team] and ai.team == pg.team then
-    pg.done = true
-    TW.applyPing(ai, pg)
-  end
+  TW.assignGroups(ai)
+  TW.runOrders(ai)
+  TW.runDoctrines(ai)
   -- the side looks after its Commander: flak trucks ride with him once it has some, units close by
   -- cover him when he's in trouble, and a hurt enemy Commander in reach gets hunted down
   if ai.escortFlak and w.time > 200 then ai:escortFlak(c) end
   if ai.goForTheKill then ai:goForTheKill() end
   TW.coverCommander(ai, c)
-  -- guards called with G go back to the army after a while
-  if ai.twinGuards and w.time > (ai.twinGuardsUntil or 0) then TW.releaseGuards(ai) end
 end
 
 function TW.coverCommander(ai, c)
@@ -732,85 +817,448 @@ function TW.coverCommander(ai, c)
   end
 end
 
-function TW.releaseGuards(ai)
-  for u in pairs(ai.twinGuards or {}) do
-    if ai.reserved then ai.reserved[u] = nil end
-    if u.alive then u.orders = {} end
-  end
-  ai.twinGuards = nil
-end
-
 local function armyOf(ai, pred)
   local out = {}
   for _, e in ipairs(ai.world.entities) do
     if e.alive and e.team == ai.team and e.def.weapon and not e.def.building and e.key ~= "commander"
-      and e.key ~= "builder" and (e.built or 1) >= 1 and not e.disarmed and (not pred or pred(e)) then
+      and e.key ~= "builder" and (e.built or 1) >= 1 and (not pred or pred(e)) then
       out[#out + 1] = e
     end
   end
   return out
 end
 
-function TW.applyPing(ai, pg)
+local function value(u) return (u.def.cost and u.def.cost.metal) or 100 end
+
+-- four mixed groups: each new unit joins the group that's weakest (by metal), so each holds a
+-- bit of everything - land, air and sea alike
+TW.GROUPS = 4
+function TW.assignGroups(ai)
+  local sums = {}
+  for g = 1, TW.GROUPS do sums[g] = 0 end
+  local new = {}
+  for _, u in ipairs(armyOf(ai)) do
+    if u.twinGroup then sums[u.twinGroup] = sums[u.twinGroup] + value(u) else new[#new + 1] = u end
+  end
+  for _, u in ipairs(new) do
+    local best = 1
+    for g = 2, TW.GROUPS do if sums[g] < sums[best] then best = g end end
+    u.twinGroup = best
+    sums[best] = sums[best] + value(u)
+  end
+  ai.groupValue = sums
+end
+
+-- who hears an order: a group, or (a quarter, half, all) the groups best placed for it
+TW.SELECT = { "all", "half", "quarter", 1, 2, 3, 4 }
+function TW.selLabel(sel)
+  if sel == "all" then return "Whole army" elseif sel == "half" then return "Half (best two groups)"
+  elseif sel == "quarter" then return "A quarter (best group)" end
+  return "Group " .. sel
+end
+
+local function canReach(w, u, x, y)
+  local layer = w:layerOf(u)
+  if not layer then return true end
+  return w.map:canReach(layer, u.x, u.y, x, y, 260)
+end
+
+local function suits(u, kind, tgt)
+  local s = 1
+  if kind == "attack" and tgt then
+    local wp = u.def.weapon
+    if tgt.def.domain == "air" then s = (wp and D.canHit(wp, "air")) and 2 or 0.1
+    elseif tgt.def.building then s = (u.key == "artillery" or u.key == "battleship" or u.key == "bomber") and 1.8 or 1
+    elseif not (wp and D.canHit(wp, tgt.def.domain or "land")) then s = 0.1 end
+  end
+  return s
+end
+
+-- the units an order goes to
+function TW.recipients(ai, sel, kind, x, y, tgt)
   local w = ai.world
-  if pg.kind == "attack" then
-    -- most of the army that isn't busy defending goes; waves launched in the next minute go too
-    local n = 0
-    for _, u in ipairs(armyOf(ai, function(u) return u.def.domain ~= "sea" and not (ai.reserved and ai.reserved[u]) end)) do
-      if U.dist2(u.x, u.y, pg.x, pg.y) < 2600 * 2600 and math.random() < 0.75 then
-        w:issue(u, { type = "amove", x = pg.x + math.random(-60, 60), y = pg.y + math.random(-60, 60) })
-        ai.wave[u] = true
-        n = n + 1
+  local all = armyOf(ai, function(u) return u.twinGroup ~= nil and canReach(w, u, x, y) end)
+  if sel == "all" then return all end
+  if type(sel) == "number" then
+    local out = {}
+    for _, u in ipairs(all) do if u.twinGroup == sel then out[#out + 1] = u end end
+    return out
+  end
+  -- the side picks the groups that suit the job: near it, the right guns, and not the one
+  -- holding home when home is under attack
+  local tm = w.teams[ai.team]
+  local homeHot = strength(w, ai.team, tm.startX, tm.startY, 600, true) > 0
+  local score = {}
+  for g = 1, TW.GROUPS do score[g] = 0 end
+  for _, u in ipairs(all) do
+    local d = U.dist(u.x, u.y, x, y)
+    local sc = value(u) * suits(u, kind, tgt) / (1 + d / 900)
+    if homeHot and kind ~= "defend" and U.dist2(u.x, u.y, tm.startX, tm.startY) < 600 * 600 then sc = sc * 0.3 end
+    score[u.twinGroup] = score[u.twinGroup] + sc
+  end
+  local order = {}
+  for g = 1, TW.GROUPS do order[g] = g end
+  table.sort(order, function(a, b) return score[a] > score[b] end)
+  local take = { [order[1]] = true }
+  if sel == "half" then take[order[2]] = true end
+  local out = {}
+  for _, u in ipairs(all) do if take[u.twinGroup] then out[#out + 1] = u end end
+  return out
+end
+
+-- an order over the radio: every unit has to hear it and act on it, and it's never perfectly
+-- clean - a few miss it, they start at different moments, some finish the fight they're in, and
+-- they spread round the spot. How clean follows the side's level
+function TW.order(ai, sel, kind, x, y, tgt)
+  local w = ai.world
+  local lvl = ai.level or 5
+  local list = TW.recipients(ai, sel, kind, x, y, tgt)
+  ai.twinPending = ai.twinPending or {}
+  ai.reserved = ai.reserved or {}
+  local heard = 0
+  local hear = math.min(0.97, 0.78 + 0.018 * lvl)
+  local spread = 50 + 9 * (11 - lvl)
+  for _, u in ipairs(list) do
+    if math.random() < hear then
+      heard = heard + 1
+      local a, r = math.random() * math.pi * 2, math.sqrt(math.random()) * spread
+      ai.twinPending[#ai.twinPending + 1] = {
+        u = u, kind = kind, x = x + math.cos(a) * r, y = y + math.sin(a) * r, tgt = tgt,
+        at = w.time + 0.3 + math.random() * (3.2 - 0.2 * lvl), giveUp = w.time + 8,
+      }
+      ai.reserved[u] = true -- (the side's own waves leave it alone while it's on our errand)
+      ai.wave[u] = nil
+      u.twinOrderUntil = w.time + (kind == "defend" and 90 or 70)
+    end
+  end
+  return #list, heard
+end
+
+-- carry out the orders whose moment has come; hand units back to the side when they're done
+function TW.runOrders(ai)
+  local w = ai.world
+  local keep = {}
+  for _, p in ipairs(ai.twinPending or {}) do
+    local u = p.u
+    if not u.alive then
+      -- (gone)
+    elseif w.time < p.at then
+      keep[#keep + 1] = p
+    elseif u.chase and u.chase.alive and U.dist2(u.x, u.y, u.chase.x, u.chase.y) < 260 * 260 and w.time < p.giveUp then
+      keep[#keep + 1] = p -- finishing the fight in front of it first
+    else
+      if p.kind == "attack" then
+        if p.tgt and p.tgt.alive and not p.tgt.def.building and w:canTarget(u, p.tgt) then
+          w:issue(u, { type = "attack", target = p.tgt })
+        else
+          w:issue(u, { type = "amove", x = p.x, y = p.y })
+        end
+      elseif p.kind == "defend" then
+        if p.tgt and p.tgt.alive and not p.tgt.def.building and p.tgt ~= u then
+          w:issue(u, { type = "guard", target = p.tgt })
+        else
+          w:issue(u, { type = "amove", x = p.x, y = p.y })
+        end
+      elseif p.kind == "move" then
+        w:issue(u, { type = "move", x = p.x, y = p.y })
       end
     end
-    pg.n = n
-  elseif pg.kind == "defend" then
-    local tm = w.teams[ai.team]
-    local n = 0
-    for _, u in ipairs(armyOf(ai, function(u) return u.def.domain ~= "sea" end)) do
-      w:issue(u, { type = "amove", x = tm.startX + math.random(-140, 140), y = tm.startY + math.random(-140, 140) })
-      ai.wave[u] = nil
-      n = n + 1
+  end
+  ai.twinPending = keep
+  -- done with the errand: back to the side
+  for u in pairs(ai.reserved or {}) do
+    if u.twinOrderUntil and (not u.alive or w.time > u.twinOrderUntil) then
+      ai.reserved[u] = nil
+      u.twinOrderUntil = nil
     end
-    pg.n = n
-  elseif pg.kind == "rally" then
-    local c = w.teams[ai.team].commander
-    if not c or not c.alive then return end
-    TW.releaseGuards(ai)
-    local list = armyOf(ai, function(u) return u.def.domain ~= "sea" and U.dist2(u.x, u.y, c.x, c.y) < 1100 * 1100 end)
-    table.sort(list, function(a, b) return U.dist2(a.x, a.y, c.x, c.y) < U.dist2(b.x, b.y, c.x, c.y) end)
-    ai.twinGuards = {}
-    ai.reserved = ai.reserved or {}
-    for i = 1, math.min(6, #list) do
-      local u = list[i]
-      w:issue(u, { type = "guard", target = c })
-      ai.wave[u] = nil
-      ai.reserved[u] = true
-      ai.twinGuards[u] = true
-    end
-    ai.twinGuardsUntil = w.time + 90
-    pg.n = math.min(6, #list)
   end
 end
 
--- for AI2:pickTarget: the player's "attack here" holds for a minute
+-- for AI2:pickTarget: "attack here" to the whole army holds the side's waves for a minute
 function TW.pingTarget(ai)
   local w = ai.world
   local pg = w.twin and w.twin.pings[w.ally[ai.team]]
-  if pg and pg.kind == "attack" and w.time < pg.untilT and pg.team == ai.team then return pg.x, pg.y end
+  if pg and pg.kind == "attack" and pg.sel == "all" and w.time < pg.untilT and pg.team == ai.team then return pg.x, pg.y end
 end
 
+-- the ping: what's under the cursor decides the order - an enemy: attack it; one of ours:
+-- defend it; open ground: move there. G (guard me) and H (defend the base) are pings too
 function TW.ping(game, kind, x, y)
   local w = game.world
   local c = w.teams[1].commander
   if not c or not c.alive then return end
-  if kind == "rally" or kind == "defend" then x, y = c.x, c.y end
-  if kind == "defend" then x, y = w.teams[1].startX, w.teams[1].startY end
-  w.twin.pings[w.ally[1]] = { kind = kind, x = x, y = y, team = 1, t = w.time, untilT = w.time + 60 }
-  local col = kind == "attack" and { 1, 0.4, 0.3 } or (kind == "rally" and { 0.4, 1, 0.5 } or { 0.5, 0.7, 1 })
+  local tgt
+  if kind == "auto" then
+    local function ok(o) return o.alive and o.team and o.team > 0 and not o.neutral and (not w:hostile(o.team, 1) or w:isVisible(o)) end
+    tgt = w:entityAt(x, y, ok)
+    if not tgt then
+      -- (a little slack round the cursor)
+      local bd
+      w:query(x, y, 60, function(o)
+        if ok(o) and o ~= c then
+          local d = U.dist2(x, y, o.x, o.y)
+          if d < (o.def.radius + 18) ^ 2 and (not bd or d < bd) then tgt, bd = o, d end
+        end
+      end)
+    end
+    if tgt and w:hostile(tgt.team, 1) then kind = "attack"
+    elseif tgt then kind = "defend"
+    else kind = "move" end
+    if tgt == c then kind, tgt = "rally", nil end
+  end
+  if kind == "rally" then kind, tgt, x, y = "defend", c, c.x, c.y end
+  if kind == "home" then kind, tgt, x, y = "defend", nil, w.teams[1].startX, w.teams[1].startY end
+  if tgt then x, y = tgt.x, tgt.y end
+  local sel = game.twinSel or "all"
+  w.twin.pings[w.ally[1]] = { kind = kind, x = x, y = y, team = 1, t = w.time, untilT = w.time + 60, sel = sel }
+  local ai = aiOf(game, 1)
+  local n, heard = 0, 0
+  if ai then n, heard = TW.order(ai, sel, kind, x, y, tgt) end
+  local col = kind == "attack" and { 1, 0.4, 0.3 } or (kind == "defend" and { 0.4, 1, 0.5 } or { 0.5, 0.75, 1 })
   w.effects[#w.effects + 1] = { kind = "ping", x = x, y = y, t = 0, life = 1.2, r = col[1], g = col[2], b = col[3] }
-  if game.minimapPing then game:minimapPing(x, y, col) end
-  game:notice(kind == "attack" and "Ping: attack here" or (kind == "rally" and "Ping: to me! Nearby units guard you" or "Ping: defend the base"), 1.6)
+  local what = kind == "attack" and "attack" or (kind == "move" and "move" or "defend")
+  if tgt == c then what = "on me" elseif kind == "defend" and not tgt then what = "defend the base" end
+  local who = TW.selLabel(sel)
+  if n == 0 then game:notice(who .. ": nobody to send", 1.6)
+  else game:notice(string.format("%s - %s.  %d of %d copy", who, what, heard, n), 2) end
+end
+
+-- flee: back to his drop pod - a second's charge-up, then he's home. Once every two minutes
+TW.FLEE = { charge = 1.0, cooldown = 120 }
+function TW.flee(world, e)
+  local tw = e.twin
+  if not e.alive or (tw.fleeCd or 0) > 0 or tw.fleeT then return false end
+  tw.fleeT = TW.FLEE.charge
+  world.effects[#world.effects + 1] = { kind = "levelup", x = e.x, y = e.y, t = 0, life = TW.FLEE.charge, size = 34 }
+  return true
+end
+
+---------------------------------------------------------------------------
+-- Standing orders: what a group does until told otherwise, picked from the orders wheel (hold
+-- Tab, or hold Y on a controller; the game slows while it's open). They go to whoever is set
+-- to hear orders (1-4, a quarter, half, all), and over the radio like pings: not everyone gets
+-- the word at once
+
+TW.DOCTRINES = {
+  { key = "free", name = "Free to act", desc = "The side uses them as it sees fit" },
+  { key = "guard", name = "Guard me", desc = "Stay with your Commander and fight around him" },
+  { key = "home", name = "Guard the base", desc = "Hold the base and its towers" },
+  { key = "attack", name = "Attack", desc = "Push into their base now" },
+  { key = "hunt", name = "Hunt their Commander", desc = "Go where their Commander is" },
+  { key = "raid", name = "Raid their economy", desc = "Hit outlying extractors and power" },
+}
+TW.DOC = {}
+for _, d in ipairs(TW.DOCTRINES) do TW.DOC[d.key] = d end
+
+-- which groups a selection means for a job at (x, y)
+function TW.pickGroups(ai, sel, kind, x, y, tgt)
+  local set = {}
+  if sel == "all" then for g = 1, TW.GROUPS do set[g] = true end; return set end
+  if type(sel) == "number" then set[sel] = true; return set end
+  local list = TW.recipients(ai, sel, kind, x, y, tgt)
+  for _, u in ipairs(list) do set[u.twinGroup] = true end
+  if not next(set) then set[1] = true end
+  return set
+end
+
+function TW.setDoctrine(game, key)
+  local w = game.world
+  local ai = aiOf(game, 1)
+  if not ai then return end
+  local c = w.teams[1].commander
+  local tm = w.teams[1]
+  local sel = game.twinSel or "all"
+  local x, y = c.x, c.y
+  if key == "home" then x, y = tm.startX, tm.startY end
+  local set = TW.pickGroups(ai, sel, key == "home" and "defend" or "attack", x, y)
+  ai.groupDoctrine = ai.groupDoctrine or {}
+  ai.docChanged = ai.docChanged or {}
+  local names = {}
+  for g = 1, TW.GROUPS do
+    if set[g] then
+      ai.groupDoctrine[g] = key
+      ai.docChanged[g] = w.time
+      names[#names + 1] = tostring(g)
+    end
+  end
+  game:notice(string.format("%s (group%s %s): %s", TW.selLabel(sel), #names > 1 and "s" or "", table.concat(names, ", "), TW.DOC[key].name), 2.2)
+end
+
+-- each think: units adopt their group's standing order (once they've heard it) and act on it
+function TW.runDoctrines(ai)
+  local w = ai.world
+  local gd = ai.groupDoctrine
+  if not gd then return end
+  if w.time < (ai.nextDoc or 0) then return end
+  ai.nextDoc = w.time + 2
+  local lvl = ai.level or 5
+  local hear = math.min(0.95, 0.7 + 0.02 * lvl)
+  local c = w.teams[ai.team].commander
+  local tm = w.teams[ai.team]
+  -- where each job is, worked out once
+  local spots = {}
+  local function spot(key)
+    if spots[key] ~= nil then return spots[key] end
+    local s = false
+    if key == "attack" then
+      local x, y = ai:pickTarget("land")
+      if x then s = { x = x, y = y } end
+    elseif key == "hunt" then
+      local best, bd
+      for t = 1, w.np do
+        local ec = w.teams[t].commander
+        if ec and ec.alive and w:hostile(t, ai.team) then
+          -- (where he is if anyone of ours can see him; else where he was last seen, else his base)
+          if ai:sees(ec) then ai.lastSeenCmd = ai.lastSeenCmd or {}; ai.lastSeenCmd[t] = { x = ec.x, y = ec.y } end
+          local p = (ai.lastSeenCmd and ai.lastSeenCmd[t]) or { x = w.teams[t].startX, y = w.teams[t].startY }
+          local d = U.dist2(c.x, c.y, p.x, p.y)
+          if not bd or d < bd then best, bd = p, d end
+        end
+      end
+      s = best or false
+    elseif key == "raid" then
+      local _, blds = ai:enemyUnits()
+      local best, bd
+      for _, b in ipairs(blds or {}) do
+        if b.alive and (b.key == "mex" or b.key == "solar" or b.key == "tidal") and towerCover(w, ai.team, b.x, b.y) == 0 then
+          local d = U.dist2(tm.startX, tm.startY, b.x, b.y)
+          if not bd or d < bd then best, bd = b, d end
+        end
+      end
+      s = best and { x = best.x, y = best.y } or false
+    end
+    spots[key] = s
+    return s
+  end
+  ai.reserved = ai.reserved or {}
+  for _, u in ipairs(armyOf(ai)) do
+    local g = u.twinGroup
+    local want = g and gd[g] or "free"
+    -- hearing it: on the change, most do after a moment; the rest catch up over the next few calls
+    if u.twinDoc ~= want then
+      local since = w.time - ((ai.docChanged and ai.docChanged[g]) or 0)
+      if since > 0.5 + math.random() * 2.5 and math.random() < (since < 3 and hear or 0.4) then u.twinDoc = want end
+    end
+    local d = u.twinDoc or "free"
+    if u.twinOrderUntil then
+      -- (on a ping's errand: that comes first)
+    elseif d == "free" then
+      if u.twinDocHeld then ai.reserved[u] = nil; u.twinDocHeld = nil end
+    else
+      ai.reserved[u] = true
+      u.twinDocHeld = true
+      ai.wave[u] = nil
+      local o = u.orders[1]
+      if d == "guard" and c and c.alive then
+        if not (o and o.type == "guard" and o.target == c) then w:issue(u, { type = "guard", target = c }) end
+      elseif d == "home" then
+        if not o and U.dist2(u.x, u.y, tm.startX, tm.startY) > 520 * 520 then
+          local a, r = math.random() * math.pi * 2, 120 + math.random() * 260
+          w:issue(u, { type = "amove", x = tm.startX + math.cos(a) * r, y = tm.startY + math.sin(a) * r })
+        end
+      else
+        local p = spot(d)
+        if p and (not o or o.type ~= "amove" or U.dist2(o.x, o.y, p.x, p.y) > 250 * 250) then
+          local a, r = math.random() * math.pi * 2, math.random() * 110
+          w:issue(u, { type = "amove", x = p.x + math.cos(a) * r, y = p.y + math.sin(a) * r })
+        end
+      end
+    end
+  end
+end
+
+-- the wheel (drawn and read here; opened and closed from the input code)
+local function wheelPick(game)
+  local wh = game.twinWheel
+  local W, H = love.graphics.getDimensions()
+  local cx, cy = W / 2, H / 2 - 40
+  local dx, dy
+  if wh.pad then
+    local j
+    for _, jj in ipairs(love.joystick.getJoysticks()) do if jj:isGamepad() then j = jj; break end end
+    if not j then return nil end
+    dx, dy = j:getGamepadAxis("rightx"), j:getGamepadAxis("righty")
+    if dx * dx + dy * dy < 0.25 then return wh.lastPick end
+  else
+    local mx, my = love.mouse.getPosition()
+    dx, dy = mx - cx, my - cy
+    if dx * dx + dy * dy < 45 * 45 then return nil end
+  end
+  local n = #TW.DOCTRINES
+  local a = math.atan2(dy, dx) + math.pi / 2 -- (0 = straight up)
+  local i = math.floor((a / (2 * math.pi)) * n + 0.5) % n + 1
+  wh.lastPick = i
+  return i
+end
+
+function TW.openWheel(game, pad)
+  if game.twinWheel then return end
+  game.twinWheel = { pad = pad }
+end
+
+function TW.closeWheel(game, apply)
+  local wh = game.twinWheel
+  if not wh then return end
+  local i = apply and wheelPick(game)
+  game.twinWheel = nil
+  if i then TW.setDoctrine(game, TW.DOCTRINES[i].key) end
+end
+
+function TW.drawWheel(game)
+  local wh = game.twinWheel
+  if not wh then return end
+  local lg = love.graphics
+  local R = require("src.render")
+  local font = R.font
+  local W, H = lg.getDimensions()
+  local cx, cy = W / 2, H / 2 - 40
+  local pick = wheelPick(game)
+  lg.setColor(0, 0, 0, 0.35)
+  lg.rectangle("fill", 0, 0, W, H)
+  local n = #TW.DOCTRINES
+  local r0, r1 = 60, 190
+  local ai = aiOf(game, 1)
+  -- what the groups that would hear it are doing now
+  local cur = {}
+  if ai and ai.groupDoctrine then for g = 1, TW.GROUPS do cur[ai.groupDoctrine[g] or "free"] = true end end
+  for i, d in ipairs(TW.DOCTRINES) do
+    local a0 = (i - 1.5) / n * math.pi * 2 - math.pi / 2
+    local a1 = (i - 0.5) / n * math.pi * 2 - math.pi / 2
+    local pts = {}
+    for k = 0, 8 do
+      local a = a0 + (a1 - a0) * k / 8
+      pts[#pts + 1] = cx + math.cos(a) * r1; pts[#pts + 1] = cy + math.sin(a) * r1
+    end
+    for k = 8, 0, -1 do
+      local a = a0 + (a1 - a0) * k / 8
+      pts[#pts + 1] = cx + math.cos(a) * r0; pts[#pts + 1] = cy + math.sin(a) * r0
+    end
+    local on = pick == i
+    lg.setColor(on and 0.2 or 0.07, on and 0.3 or 0.09, on and 0.22 or 0.12, 0.95)
+    lg.polygon("fill", pts)
+    lg.setColor(on and 1 or 0.4, on and 0.85 or 0.48, on and 0.4 or 0.56, 0.9)
+    lg.setLineWidth(on and 2 or 1)
+    lg.polygon("line", pts)
+    local am = (a0 + a1) / 2
+    local tx, ty = cx + math.cos(am) * (r0 + r1) / 2, cy + math.sin(am) * (r0 + r1) / 2
+    lg.setFont(font(14))
+    lg.setColor(1, 1, 1, on and 1 or 0.8)
+    lg.printf(d.name, tx - 70, ty - 16, 140, "center")
+    if cur[d.key] then
+      lg.setFont(font(10))
+      lg.setColor(0.5, 1, 0.55, 0.9)
+      lg.printf("in effect", tx - 60, ty + 6, 120, "center")
+    end
+  end
+  lg.setLineWidth(1)
+  lg.setFont(font(13))
+  lg.setColor(1, 0.85, 0.4)
+  local who = "Orders for: " .. TW.selLabel(game.twinSel or "all")
+  lg.printf(who, cx - 160, cy - r1 - 34, 320, "center")
+  lg.setFont(font(12))
+  lg.setColor(0.8, 0.86, 0.94)
+  lg.printf(pick and TW.DOCTRINES[pick].desc or (wh.pad and "Tilt the right stick at an order, let go of Y" or "Point at an order and let go of Tab (centre: cancel)"),
+    cx - 220, cy + r1 + 14, 440, "center")
 end
 
 ---------------------------------------------------------------------------
@@ -858,18 +1306,65 @@ function TW.playerInput(game, dt)
       local nx, ny = U.norm(rx, ry)
       ax, ay = c.x + nx * reach, c.y + ny * reach
       game.padAimX, game.padAimY = ax, ay
-      fire = fire or rm > 0.55 or j:getGamepadAxis("triggerright") > 0.4
+      fire = fire or rm > 0.55
       game.padAim = true
     elseif game.padAim and game.padAimX then
       ax, ay = game.padAimX + c.twin.vx * dt, game.padAimY + c.twin.vy * dt
       game.padAimX, game.padAimY = ax, ay
     end
+    if game.padAim and j:getGamepadAxis("triggerright") > 0.4 then fire = true end
+    game.padPeek = j:getGamepadAxis("triggerleft") > 0.4 or nil
+  else
+    game.padPeek = nil
   end
+  -- the orders wheel: Tab held (keyboard), Y held (controller); let go to give the order
+  local wh = game.twinWheel
+  if wh and not wh.pad and not love.keyboard.isDown("tab") then TW.closeWheel(game, true) end
+  if j and game.twinYAt then
+    if j:isGamepadDown("y") then
+      if not game.twinWheel and love.timer.getTime() - game.twinYAt > 0.22 then TW.openWheel(game, true) end
+    else
+      if game.twinWheel and game.twinWheel.pad then TW.closeWheel(game, true)
+      else TW.ping(game, "auto", game.padAimX or c.x, game.padAimY or c.y) end
+      game.twinYAt = nil
+    end
+  end
+  if game.twinWheel then fire = false end
   ctl.mx, ctl.my, ctl.ax, ctl.ay, ctl.fire = mx, my, ax, ay, fire
 end
 
 local PASS = { escape = true, f1 = true, f2 = true, f3 = true, f4 = true, f5 = true, f6 = true, f7 = true, f8 = true,
   f9 = true, f10 = true, f11 = true, f12 = true, pause = true, ["="] = true, ["-"] = true, ["+"] = true, kp_plus = true, kp_minus = true }
+
+local SELKEY = { ["`"] = "all", ["1"] = 1, ["2"] = 2, ["3"] = 3, ["4"] = 4, ["5"] = "quarter", ["6"] = "half" }
+
+function TW.select(game, sel)
+  game.twinSel = sel
+  game:notice("Orders go to: " .. TW.selLabel(sel), 1.2)
+end
+
+function TW.cycleSelect(game, dir)
+  local i = 1
+  for k, v in ipairs(TW.SELECT) do if v == (game.twinSel or "all") then i = k end end
+  TW.select(game, TW.SELECT[(i - 1 + dir) % #TW.SELECT + 1])
+end
+
+local function nuke(game, c, x, y)
+  local w = game.world
+  if w:canNuke(c) then
+    w:launchNuke(c, x, y)
+    game:notice("NUKE launched", 2)
+  else
+    game:notice(c.nukeReady and "No nuke ready - another comes with the next level" or "The Nuke unlocks at Commander level 5", 1.5)
+  end
+end
+
+local function fleeKey(game, c)
+  local tw = c.twin
+  if tw.fleeT then return end
+  if (tw.fleeCd or 0) > 0 then game:notice(string.format("Flee recharging: %ds", math.ceil(tw.fleeCd)), 1.2); return end
+  tw.ctl.flee = true
+end
 
 -- returns true when the key was this mode's (or is swallowed: RTS keys do nothing here)
 function TW.keypressed(game, key)
@@ -885,25 +1380,28 @@ function TW.keypressed(game, key)
   elseif key == "e" then ctl.weapon = "flak"
   elseif key == "r" then ctl.weapon = "rockets"
   elseif key == "space" or key == "lshift" or key == "rshift" then ctl.dash = true
-  elseif key == "f" then TW.ping(game, "attack", wx, wy)
+  elseif key == "lalt" or key == "ralt" then TW.ping(game, "auto", wx, wy)
+  elseif key == "f" then fleeKey(game, c)
   elseif key == "g" then TW.ping(game, "rally")
-  elseif key == "h" then TW.ping(game, "defend")
+  elseif key == "h" then TW.ping(game, "home")
+  elseif SELKEY[key] then TW.select(game, SELKEY[key])
   elseif key == "z" or key == "x" then game:pickUpgrade(key == "z" and 1 or 2)
-  elseif key == "n" then
-    if w:canNuke(c) then
-      w:launchNuke(c, wx, wy)
-      game:notice("NUKE launched", 2)
-    else
-      game:notice(c.nukeReady and "Nuke not ready yet" or "The Nuke unlocks at Commander level 5", 1.5)
-    end
-  elseif key == "c" or key == "home" then TW.snapBack(game)
-  elseif key == "tab" then
-    local i = 1
-    for k, n in ipairs(TW.ORDER) do if n == c.twin.weapon then i = k end end
-    ctl.weapon = TW.ORDER[i % #TW.ORDER + 1]
+  elseif key == "n" then nuke(game, c, wx, wy)
+  elseif key == "tab" then TW.openWheel(game, false)
   end
   return true
 end
+
+-- the controller (Xbox / PlayStation / Steam Deck):
+--   left stick move, right stick aim, RT fire, LT (hold) look ahead
+--   A dash, B flee home, Y ping at the aim point, X next gun (LB / RB: previous / next)
+--   D-pad left / right: who hears your orders, up: guard me, down: defend the base
+--   View: take the left upgrade, L3: the right one, R3: nuke at the aim point, Start: menu
+TW.PAD_HINTS = {
+  { "LS", "Move" }, { "RS", "Aim + fire" }, { "RT", "Fire" }, { "LT", "Look ahead" }, { "A", "Dash" }, { "B", "Flee home" },
+  { "Y", "Ping / hold: orders" }, { "X / LB RB", "Guns" }, { "D-pad < >", "Who hears" }, { "D-pad ^", "Guard me" }, { "D-pad v", "Defend base" },
+  { "View / L3", "Upgrades" }, { "R3", "Nuke" },
+}
 
 function TW.padPressed(game, b)
   local c = game.world.teams[1].commander
@@ -912,17 +1410,19 @@ function TW.padPressed(game, b)
   c.twin.ctl = ctl
   local i = 1
   for k, n in ipairs(TW.ORDER) do if n == c.twin.weapon then i = k end end
-  if b == "a" or b == "leftstick" then ctl.dash = true
-  elseif b == "rightshoulder" then ctl.weapon = TW.ORDER[i % #TW.ORDER + 1]
+  local ax, ay = game.padAimX or c.x, game.padAimY or c.y
+  if b == "a" then ctl.dash = true
+  elseif b == "b" then fleeKey(game, c)
+  elseif b == "y" then game.twinYAt = love.timer.getTime() -- (tap: ping; hold: the orders wheel - see playerInput)
+  elseif b == "x" or b == "rightshoulder" then ctl.weapon = TW.ORDER[i % #TW.ORDER + 1]
   elseif b == "leftshoulder" then ctl.weapon = TW.ORDER[(i - 2) % #TW.ORDER + 1]
-  elseif b == "x" then ctl.weapon = "cannon"
-  elseif b == "y" then ctl.weapon = "flak"
-  elseif b == "b" then ctl.weapon = "rockets"
-  elseif b == "dpup" then TW.ping(game, "attack", game.padAimX or c.x, game.padAimY or c.y)
-  elseif b == "dpleft" then TW.ping(game, "rally")
-  elseif b == "dpdown" then TW.ping(game, "defend")
-  elseif b == "dpright" then game:pickUpgrade(1)
-  elseif b == "back" then TW.snapBack(game)
+  elseif b == "dpleft" then TW.cycleSelect(game, -1)
+  elseif b == "dpright" then TW.cycleSelect(game, 1)
+  elseif b == "dpup" then TW.ping(game, "rally")
+  elseif b == "dpdown" then TW.ping(game, "home")
+  elseif b == "back" then game:pickUpgrade(1)
+  elseif b == "leftstick" then game:pickUpgrade(2)
+  elseif b == "rightstick" then nuke(game, c, ax, ay)
   else return false end
   return true
 end
@@ -935,24 +1435,18 @@ function TW.updateCamera(game, dt)
   local c = w.teams[1].commander
   if not c or not c.alive then return false end
   local UI = require("src.ui")
-  -- looking round the map from the minimap: the camera stays put until C, or until he's hit
-  if game.twinFree then
-    if c.lastHit and w.time - c.lastHit < 0.2 and (game.twinFreeAt or 0) < c.lastHit then
-      game.twinFree = nil
-      game:notice("Under fire - camera back on your Commander", 1.5)
-    else
-      if not game.twinFreeAt then game.twinFreeAt = w.time end
-      return true
-    end
-  end
-  game.twinFreeAt = nil
   local vw, vh = game:viewSize()
   local z = game.cam.zoom
   local ctl = c.twin and c.twin.ctl
   local lx, ly = 0, 0
   local sx, sy = love.mouse.getPosition()
   local peek = (love.mouse.isDown(2) or love.mouse.isDown(3)) and not UI.overPanel(game, sx, sy)
-  if peek then
+  if game.padPeek and ctl and ctl.ax then
+    -- (the controller: LT looks far along where he's aiming)
+    local nx, ny = U.norm(ctl.ax - c.x, ctl.ay - c.y)
+    lx, ly = nx * 560, ny * 560
+    peek = true
+  elseif peek then
     -- peek: hold the right (or middle) button and the view slides toward the pointer, up to
     -- about a screen away; let go and it comes back
     local cx, cy = vw / 2, (vh - UI.PANEL_H + UI.TOP_H) / 2
@@ -973,15 +1467,8 @@ function TW.updateCamera(game, dt)
   return true
 end
 
--- back to the Commander (C, or the gamepad's Back button)
-function TW.snapBack(game)
-  game.twinFree, game.twinFreeAt = nil, nil
-end
-
 function TW.wheel(game, dy)
-  local mx, my = love.mouse.getPosition()
-  game:zoomAt(mx, my, dy > 0 and 1.1 or 1 / 1.1)
-  game.cam.zoom = U.clamp(game.cam.zoom, 0.7, 1.9)
+  -- (the view is locked: a fixed zoom, so looking further means the right-button peek)
 end
 
 ---------------------------------------------------------------------------
@@ -1208,6 +1695,77 @@ function TW.drawFace(game, c, x, y, s)
   lg.rectangle("line", x, y, s, s, 6)
 end
 
+-- top right: every Commander's health and level - yours, your allies', the enemy's
+function TW.drawCommanders(game)
+  local lg = love.graphics
+  local R = require("src.render")
+  local UI = require("src.ui")
+  local font = R.font
+  local w = game.world
+  local W = lg.getWidth()
+  local rows = {}
+  local mine = w.ally[1]
+  for t = 1, w.np do
+    local c = w.teams[t].commander
+    if c and c.key == "commander" then rows[#rows + 1] = { t = t, c = c, friend = w.ally[t] == mine } end
+  end
+  table.sort(rows, function(a, b)
+    if a.t == 1 or b.t == 1 then return a.t == 1 end
+    if a.friend ~= b.friend then return a.friend end
+    return a.t < b.t
+  end)
+  local bw, rh = 250, 40
+  local x, y = W - bw - 10, UI.TOP_H + 8
+  local bh = 12 + #rows * rh
+  lg.setColor(0.05, 0.07, 0.1, 0.86)
+  lg.rectangle("fill", x, y, bw, bh, 6)
+  lg.setColor(0.25, 0.32, 0.4, 0.8)
+  lg.rectangle("line", x, y, bw, bh, 6)
+  local yy = y + 6
+  for _, r in ipairs(rows) do
+    local c = r.c
+    local dead = not c.alive
+    local cr, cg, cb = R.teamColor(r.t)
+    -- side stripe: green yours, red theirs
+    if r.friend then lg.setColor(0.35, 1, 0.45, dead and 0.35 or 0.9) else lg.setColor(1, 0.35, 0.3, dead and 0.35 or 0.9) end
+    lg.rectangle("fill", x + 5, yy + 3, 3, rh - 8)
+    lg.setColor(cr, cg, cb, dead and 0.4 or 1)
+    lg.rectangle("fill", x + 13, yy + 5, 10, 10, 2)
+    local name = r.t == 1 and "You" or ((r.friend and "Ally " or "") .. (D.teamName[r.t] or ("Team " .. r.t)))
+    lg.setFont(font(13))
+    lg.setColor(1, 1, 1, dead and 0.45 or 1)
+    lg.print(name, x + 28, yy + 1)
+    lg.setColor(0.95, 0.85, 0.5, dead and 0.45 or 1)
+    local lv = "Lv " .. (c.clevel or 0)
+    lg.print(lv, x + bw - 12 - font(13):getWidth(lv), yy + 1)
+    -- status, small, next to the name
+    local tw = c.twin
+    local st
+    if dead then st = "DESTROYED"
+    elseif tw and tw.fleeT then st = "jumping home"
+    elseif c.healing and c.healing > 0 and c.hp < c.maxhp then st = "repairing"
+    elseif w.time - (c.lastHit or -99) < 1.5 then st = "under fire" end
+    if st then
+      lg.setFont(font(11))
+      lg.setColor(st == "repairing" and 0.5 or 1, st == "repairing" and 1 or 0.55, 0.4, 0.9)
+      lg.print(st, x + 34 + font(13):getWidth(name), yy + 3)
+    end
+    -- health
+    local f = dead and 0 or c.hp / c.maxhp
+    lg.setColor(0.12, 0.14, 0.18)
+    lg.rectangle("fill", x + 13, yy + 20, bw - 25, 10, 3)
+    if f > 0.6 then lg.setColor(0.35, 0.85, 0.4) elseif f > 0.3 then lg.setColor(1, 0.75, 0.25) else lg.setColor(1, 0.3, 0.2) end
+    if w.time - (c.lastHit or -99) < 0.15 then lg.setColor(1, 1, 1) end
+    lg.rectangle("fill", x + 13, yy + 20, (bw - 25) * f, 10, 3)
+    lg.setFont(font(10))
+    lg.setColor(1, 1, 1, 0.85)
+    local ht = dead and "-" or string.format("%d / %d", math.floor(c.hp), c.maxhp)
+    lg.print(ht, x + bw / 2 - font(10):getWidth(ht) / 2, yy + 19)
+    yy = yy + rh
+  end
+  game.scoreBottom = y + bh
+end
+
 -- the bar: stats | face | guns | dash | nuke, centred as one group right of the minimap
 function TW.drawHUD(game, L)
   local lg = love.graphics
@@ -1221,8 +1779,8 @@ function TW.drawHUD(game, L)
   local x0 = L.infoX
   local y0 = L.panelY + 12
   local s = UI.PANEL_H - 40
-  local statW, gunW, dashW, nukeW, gap = 170, 282, 104, 104, 18
-  local total = statW + gap + s + gap + gunW + gap + dashW + gap + nukeW
+  local statW, gunW, dashW, nukeW, gap = 170, 282, 92, 92, 14
+  local total = statW + gap + s + gap + gunW + gap + dashW * 2 + gap * 2 + nukeW
   local gx = math.floor(x0 + math.max(0, (W - 12 - x0 - total) / 2))
   local tw = c.twin
   -- stats
@@ -1312,7 +1870,11 @@ function TW.drawHUD(game, L)
   local dx = wx + gunW + gap
   local cd = tw and tw.dashCd or 0
   tile(dx, "DASH", "Space", cd <= 0, cd <= 0 and "READY" or string.format("%.1fs", cd), 1 - cd / TW.DASH.cooldown, { 0.6, 0.9, 1 })
-  local nx = dx + dashW + gap
+  local fx2 = dx + dashW + gap
+  local fcd = tw and tw.fleeCd or 0
+  tile(fx2, "FLEE", "F", fcd <= 0 and not (tw and tw.fleeT), (tw and tw.fleeT) and "JUMPING" or (fcd <= 0 and "READY" or string.format("%d:%02d", math.floor(fcd / 60), math.floor(fcd % 60))),
+    1 - fcd / TW.FLEE.cooldown, { 0.7, 1, 0.6 })
+  local nx = fx2 + dashW + gap
   local n = w:nukesReady(c)
   local nlabel, nfrac
   if not c.nukeReady then nlabel, nfrac = "Lv 5", (c.clevel or 0) / 5
@@ -1325,21 +1887,25 @@ function TW.drawHUD(game, L)
   -- help line
   lg.setFont(font(11))
   lg.setColor(0.5, 0.56, 0.64)
-  local help = "WASD / arrows move  ·  mouse aim, left button fire  ·  Q/E/R guns  ·  Space dash  ·  hold right button: look ahead  ·  minimap: look (C back)  ·  F attack here  ·  G guard me  ·  H defend  ·  N nuke  ·  Z/X upgrades"
+  local help = "WASD move · mouse aim, left button fire · Q/E/R guns · Space dash · F flee home · right button look ahead · Alt ping · hold Tab: orders · 1-4 5 6 ` who hears · G guard me · H defend base · N nuke · Z/X upgrades · F1 help"
   lg.printf(help, x0, L.panelY + UI.PANEL_H - 18, W - x0 - 12, "center")
-  if game.twinFree and c.alive then
-    local msg = "Looking around  -  C (or a hit) brings the camera back"
-    lg.setFont(font(15))
-    local tw2 = font(15):getWidth(msg) + 28
-    lg.setColor(0.05, 0.07, 0.1, 0.85)
-    lg.rectangle("fill", W / 2 - tw2 / 2, L.panelY - 44, tw2, 30, 6)
-    lg.setColor(1, 0.85, 0.4)
-    lg.print(msg, W / 2 - tw2 / 2 + 14, L.panelY - 38)
-  end
-  local pg = w.twin.pings[w.ally[1]]
-  if pg and w.time - pg.t < 6 and pg.n then
-    lg.setColor(0.7, 0.9, 0.7)
-    lg.print(string.format("%d units answered your ping", pg.n), gx, L.panelY - 22)
+  -- who hears your orders, and each group's standing order
+  local ai = aiOf(game, 1)
+  if ai and c.alive then
+    local parts = {}
+    local counts = {}
+    for _, u in ipairs(w.entities) do if u.alive and u.team == 1 and u.twinGroup then counts[u.twinGroup] = (counts[u.twinGroup] or 0) + 1 end end
+    for g = 1, TW.GROUPS do
+      local d = (ai.groupDoctrine and ai.groupDoctrine[g]) or "free"
+      parts[#parts + 1] = string.format("%d: %s (%d)", g, TW.DOC[d].name, counts[g] or 0)
+    end
+    local line = "Orders go to: " .. TW.selLabel(game.twinSel or "all") .. "      " .. table.concat(parts, "   ")
+    lg.setFont(font(12))
+    local lw = font(12):getWidth(line) + 20
+    lg.setColor(0.05, 0.07, 0.1, 0.8)
+    lg.rectangle("fill", L.mm.x, L.panelY - 28, lw, 22, 5)
+    lg.setColor(0.85, 0.9, 0.96)
+    lg.print(line, L.mm.x + 10, L.panelY - 25)
   end
 end
 

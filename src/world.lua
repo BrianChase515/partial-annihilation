@@ -849,7 +849,8 @@ function W:separate(dt)
         -- unit parked by a mine or a hall can't jam the gold line)
         if o ~= e and o.alive and not o.def.building and (o.def.domain == "air") == air
           and not ((e.retreating or o.retreating) and o.team and e.team and self.ally[o.team] ~= self.ally[e.team])
-          and not ((e.def.worker or o.def.worker) and o.team and e.team and self.ally[o.team] == self.ally[e.team]) then
+          and not ((e.def.worker or o.def.worker) and o.team and e.team and self.ally[o.team] == self.ally[e.team])
+          and not (e.phasing or o.phasing) then -- (Commander Wars: a dashing Commander goes straight through)
           local dx, dy = e.x - o.x, e.y - o.y
           local d2 = dx * dx + dy * dy
           local rr = r1 + o.def.radius
@@ -1005,7 +1006,8 @@ function W:detonate(n)
   self.effects[#self.effects + 1] = { kind = "nuke", x = n.tx, y = n.ty, t = 0, life = 2.2, size = R }
   local victims = {}
   self:query(n.tx, n.ty, R + 60, function(o)
-    if o.alive and o.key ~= "commander" and not o.dormant and not o.neutral then
+    -- (Commanders shrug nukes off - except in Commander Wars, where one costs him a quarter)
+    if o.alive and (o.key ~= "commander" or o.twin) and not o.dormant and not o.neutral then
       local d = U.dist(n.tx, n.ty, o.x, o.y)
       if d <= R + (o.def.building and o.def.radius * 0.5 or 0) then victims[#victims + 1] = o end
     end
@@ -1013,7 +1015,10 @@ function W:detonate(n)
   self.nuking = true
   for _, o in ipairs(victims) do
     if o.alive then
-      if o.def.building then
+      if o.twin then
+        -- (through damage(): a dash through the blast still dodges it, and it can kill him)
+        self:damage(o, o.maxhp * 0.25, n.src)
+      elseif o.def.building then
         self:kill(o, n.src)
       else
         local before = o.hp
@@ -1403,7 +1408,7 @@ function W:fire(e, o, wov)
     speed = w.speed, damage = dmg, splash = math.max(w.splash, m.splash or 0), team = e.team,
     weapon = wpn, sx = e.x, sy = e.y, source = e, hitsAir = m.hitsAir,
   }
-  -- Commander Only: shots at a Commander fly where they're aimed, so he can dodge them
+  -- Commander Wars: shots at a Commander fly where they're aimed, so he can dodge them
   if self.twin and o.twin and o.alive and not w.ballistic and not e.def.building then
     TWIN.convertShot(self, self.projectiles[#self.projectiles], e, o)
   end
@@ -1462,7 +1467,7 @@ end
 
 function W:damage(o, amount, attacker)
   if not o.alive or o.dormant or o.neutral then return end
-  if o.dashInvuln and self.time < o.dashInvuln then return end -- (Commander Only: mid-dash)
+  if o.dashInvuln and self.time < o.dashInvuln then return end -- (Commander Wars: mid-dash)
   if self.onHitFx and amount > 0 then self.onHitFx(self, o, amount) end -- (Craft blood: decor.lua, visual only)
   -- War is Hell: hits draw blood (and the badly hurt cry out)
   if self.wih and o.squad and self.onBlood then self.onBlood(o, amount) end
@@ -1948,8 +1953,10 @@ function W:updateUnit(e, dt)
     if atBase and self.rtsTune then regen = regen + (self.rtsTune.homeRegen or 0) end
     e.atBase = atBase
   end
+  -- (Commander Wars: nothing but his drop pod heals him - repair zones, constructors, auras are undone)
+  if e.twin then TWIN.clampHeal(e) end
   if regen and regen > 0 and e.hp < e.maxhp then e.hp = math.min(e.maxhp, e.hp + regen * dt); if e.key == "commander" and e.atBase then e.healing = 0.3 end end
-  -- Commander Only: steered twin-stick style (src/twin.lua), by the player or a bot
+  -- Commander Wars: steered twin-stick style (src/twin.lua), by the player or a bot
   if e.twin then return TWIN.updateCommander(self, e, dt) end
   local o = e.orders[1]
   local focus = nil

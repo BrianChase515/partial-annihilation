@@ -1,5 +1,5 @@
 #!/bin/sh
-# Commander Only tuning: many bot games, a summary of how they ended and what hurt the Commanders.
+# Commander Wars tuning: many bot games, a summary of how they ended and what hurt the Commanders.
 #   tools/twinbatch.sh <games> <minutes> <format 2|4|2v2> <level> [size] [first seed]
 # (dev tool; LOVE defaults to the macOS app bundle, override with LOVE=...)
 LOVE=${LOVE:-/Applications/love.app/Contents/MacOS/love}

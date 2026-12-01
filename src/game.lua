@@ -52,7 +52,7 @@ function G.new(opts)
     -- choices still follow the level you picked)
     local v2 = not p.human and (p.aiV2 or opts.aiV2 or (opts.aiV2Teams and opts.aiV2Teams[i])) and not opts.coh and opts.mode ~= "arena" and opts.mode ~= "craft"
     income[i] = p.human and 1 or (v2 and D.V2_INCOME[math.max(1, math.min(10, p.level or 5))] or D.aiLevel(p.level).income)
-    -- Commander Only: the computer runs your side too, on the same economy as its own
+    -- Commander Wars: the computer runs your side too, on the same economy as its own
     if opts.twin and p.human then income[i] = D.V2_INCOME[math.max(1, math.min(10, opts.twinLevel or 5))] end
   end
   self.world = World.new({
@@ -90,7 +90,7 @@ function G.new(opts)
         p.profileName = ai.profileName
       end
     elseif opts.twin and p.human then
-      -- Commander Only: your base and army are the computer's to run
+      -- Commander Wars: your base and army are the computer's to run
       local ai = require("src.ai2").new(world, i, opts.twinLevel or 5, "Balanced")
       self.ais[#self.ais + 1] = ai
       p.profileName = ai.profileName
@@ -313,7 +313,9 @@ function G.new(opts)
     elseif attacker and attacker.team == 1 then self.stats.killed = self.stats.killed + 1 end
   end
   world.onGeneral = function(g, what)
-    if g.team == 1 then
+    if self.twin then
+      -- (Commander Wars: you don't command your Generals, so no news of them)
+    elseif g.team == 1 then
       self:notice(string.format("%s promoted! (%s, Shift+C)", g.genName, g.def.name), 3.5)
       SFX.play("ready", 0.8, 0)
     elseif world:allied(g.team, 1) then
@@ -1498,7 +1500,7 @@ function G:update(dt)
   if self.paused or self.menuOpen or self.naming or self.autoOpen then return end
   if self.mercy and not self.mercy.choice then return end
 
-  -- Commander Only: WASD steers him and the camera rides with him (until he's gone)
+  -- Commander Wars: WASD steers him and the camera rides with him (until he's gone)
   local twinCam = false
   if self.twin and not self.watching then
     local TW = require("src.twin")
@@ -1537,6 +1539,7 @@ function G:update(dt)
   -- High speeds on a slow machine: a frame does at most ~0.1 s of real work and the rest
   -- is dropped, so the game runs as fast as it can instead of locking up
   local step = math.min(dt, 0.05) * self.speed
+  if self.twinWheel then step = step * 0.2 end -- (Commander Wars: the world slows while you pick an order)
   local n = math.max(1, math.ceil(step / 0.034))
   local t0 = love.timer.getTime()
   for i = 1, n do
@@ -1560,9 +1563,11 @@ function G:update(dt)
       end
       self.coreHp = core.hp
     end
+  elseif self.twin then
+    -- (Commander Wars: you're one man on the field - no base-wide alarms)
   elseif tm.lastAttacked > self.lastAttackNotice + 12 and self.world.time - tm.lastAttacked < 0.5 then
     self.lastAttackNotice = self.world.time
-    self:notice(self.twin and "Your side is under attack!  (look: click the minimap)" or "Under attack!  (press Space to jump there)", 3)
+    self:notice("Under attack!  (press Space to jump there)", 3)
     if self.log and not self.firstContact then self.firstContact = true; self.log:event("First enemy attack on you") end
     local nearBase = false
     self.world:query(tm.lastAttackX, tm.lastAttackY, 160, function(o)

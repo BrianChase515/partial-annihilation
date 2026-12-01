@@ -219,7 +219,7 @@ function UI.drawTop(game)
   resourceBar(14, 7, "METAL", tm.metal, tm.mStore, tm.mIncome, tm.mSpend, { 0.82, 0.86, 0.95 })
   resourceBar(370, 7, "ENERGY", tm.energy, tm.eStore, tm.eIncome, tm.eSpend, { 1, 0.85, 0.3 })
   end
-  if tm.stalled and not game.arena and not game.craft and not game.world.squads then
+  if tm.stalled and not game.arena and not game.craft and not game.world.squads and not game.twin then
     -- under the bar, centered, so it never collides with the bar's contents
     lg.setFont(font(13))
     local msg = "LOW RESOURCES - building slowed"
@@ -1181,8 +1181,7 @@ function UI.minimapDrag(game, x, y)
   x = U.clamp(x, mm.x, mm.x + mm.s)
   y = U.clamp(y, mm.y, mm.y + mm.s)
   local wx, wy = UI.minimapToWorld(game, x, y)
-  if wx then game:centerOn(wx, wy) end
-  if game.twin then game.twinFree = true end
+  if wx and not game.twin then game:centerOn(wx, wy) end
 end
 
 ---------------------------------------------------------------------------
@@ -2680,7 +2679,7 @@ function UI.draw(game)
   local L = layout(w, h)
   if not game.twin then UI.drawSidebar(game) end
   UI.drawTop(game)
-  UI.drawLeaderboard(game)
+  if game.twin then require("src.twin").drawCommanders(game) else UI.drawLeaderboard(game) end
   if not game.twin then UI.drawCommanderCard(game) end
   UI.drawNukeAlert(game)
   UI.drawJunglePanel(game)
@@ -2697,7 +2696,7 @@ function UI.draw(game)
   game.infoButtons = nil
   game.groupBtn = nil
   if game.twin then
-    -- Commander Only: his portrait, health, guns and dash instead of the RTS panels
+    -- Commander Wars: his portrait, health, guns and dash instead of the RTS panels
     game.orderBtns = nil
     require("src.twin").drawHUD(game, L)
   else
@@ -2841,6 +2840,7 @@ function UI.draw(game)
     end
   end
 
+  if game.twin then require("src.twin").drawWheel(game) end
   if not game.showHelp and not game.menuOpen then UI.drawPendingTip(game) else game.pendingTip = nil end
   if not game.menuOpen then UI.drawMercy(game) end
   if game.showHelp then UI.drawHelp(game.craft and "craft" or (game.world.squads and "coh") or (game.twin and "twin") or game.arena) end
@@ -2920,6 +2920,9 @@ function UI.click(game, x, y, b)
   if y < L.panelY then return UI.sidebarClick(game, x, y, b) end
   -- minimap
   local wx, wy = UI.minimapToWorld(game, x, y)
+  if wx and game.twin then
+    return true -- (Commander Wars: the minimap is to look at; the camera stays on you)
+  end
   if wx then
     if b == 1 then
       if not game.mode and game:groupHeld() then
@@ -2930,10 +2933,7 @@ function UI.click(game, x, y, b)
       else
         game:centerOn(wx, wy)
         game.minimapDrag = true
-        if game.twin then game.twinFree = true end -- (Commander Only: look away until C or a hit)
       end
-    elseif b == 2 and game.twin then
-      require("src.twin").ping(game, "attack", wx, wy) -- (Commander Only: right-click the minimap = attack here)
     elseif b == 2 then
       game:rightClick(wx, wy, love.keyboard.isDown("lshift", "rshift"))
     end

@@ -183,12 +183,14 @@ function Menu:layout()
 end
 
 -- the four modes, as cards: name, a one-line pitch, and how far along it is
+-- (the Total Annihilation-style modes on the left, the Warcraft / Dota-style ones on the right,
+-- each side in order of how finished it is)
 local MODE_CARDS = {
   { "ANNIHILATION", "rts", "Classic RTS: base, economy and an army on land, sea and air." },
-  { "COMMANDER ARENA", "arena", "No base, no army: your Commander, lanes and endless creeps." },
-  { "COMMANDER CRAFT", "craft", "Gold, lumber, heroes and three tiers: Warcraft rules." },
+  { "COMMANDER WARS", "twin", "Twin-stick Annihilation: you are the Commander, the AI runs the war." },
   { "COMMANDER OF HEROES", "coh", "Lead 2-5 squads, take the points, bleed their tickets." },
-  { "COMMANDER ONLY", "twin", "Annihilation as a twin-stick shooter: you are the Commander, the AI runs the war." },
+  { "COMMANDER ARENA", "arena", "No base, no army: your Commander, lanes and endless creeps.", right = true },
+  { "COMMANDER CRAFT", "craft", "Gold, lumber, heroes and three tiers: Warcraft rules.", right = true },
 }
 
 function Menu:cardsY()
@@ -210,13 +212,23 @@ function Menu:tabRects(r)
   foot({ w = 104, label = "Settings", action = "settings" })
   -- mode cards
   local ty = self:cardsY()
-  local gap = 8
-  local tw = math.min(238, math.floor((w - 40 - (#MODE_CARDS - 1) * gap) / #MODE_CARDS))
-  local tx = w / 2 - (#MODE_CARDS * tw + (#MODE_CARDS - 1) * gap) / 2
+  local gap, split = 8, 34 -- (split: the gap between the two families, with a line down it)
+  local tw = math.min(238, math.floor((w - 40 - (#MODE_CARDS - 2) * gap - split) / #MODE_CARDS))
+  local tx = w / 2 - (#MODE_CARDS * tw + (#MODE_CARDS - 2) * gap + split) / 2
+  local x = tx
   for i, c in ipairs(MODE_CARDS) do
+    if i > 1 then
+      if c.right and not MODE_CARDS[i - 1].right then
+        r[#r + 1] = { x = x + split / 2 - 1, y = ty - 6, w = 2, h = 86, divider = true }
+        x = x + split
+      else
+        x = x + gap
+      end
+    end
     local mv = D.MODE_VERSIONS[c[2]]
-    r[#r + 1] = { x = tx + (i - 1) * (tw + gap), y = ty, w = tw, h = 74, label = c[1], tab = c[2], card = true, tagline = c[3],
+    r[#r + 1] = { x = x, y = ty, w = tw, h = 74, label = c[1], tab = c[2], card = true, tagline = c[3],
       tag = mv and ("v" .. mv[1]) or nil, active = self.mode == c[2] }
+    x = x + tw
   end
 end
 
@@ -520,7 +532,7 @@ function Menu:rects()
     local name = i == 1 and "You" or ("CPU " .. (i - 1))
     r[#r + 1] = { x = x0 - 130, y = yy, w = 118, h = 36, label = name, slot = i, kind = "chip" }
     if i == 1 and self.mode == "twin" then
-      -- Commander Only: the computer runs your base too, at this level
+      -- Commander Wars: the computer runs your base too, at this level
       s.level = s.level or 5
       r[#r + 1] = { x = x0 + 176, y = yy, w = 32, h = 36, label = "-", slot = i, kind = "lvdown" }
       r[#r + 1] = { x = x0 + 212, y = yy, w = 132, h = 36, label = s.level .. "  " .. LEVEL_NAMES[s.level], slot = i, kind = "lvlabel" }
@@ -842,6 +854,11 @@ function Menu:draw()
   self.hoverLevel, self.hoverRace, self.hoverHero, self.hoverMap = nil, nil, nil, nil
   for _, r in ipairs(self:rects()) do
     repeat -- (a one-pass loop: `break` skips to the next item; the browser's Lua 5.1 has no goto)
+    if r.divider then
+      lg.setColor(th.line[1], th.line[2], th.line[3], 0.9)
+      lg.rectangle("fill", r.x, r.y, r.w, r.h)
+      break
+    end
     if r.card then
       local hov = mx >= r.x and mx <= r.x + r.w and my >= r.y and my <= r.y + r.h
       local cth = THEMES[r.tab] or THEMES.rts
@@ -997,7 +1014,7 @@ function Menu:draw()
   }
   if hoverMod then desc = MODDESC[hoverMod]
   elseif hoverProf then desc = D.profiles[hoverProf.prof].key .. ": " .. D.profiles[hoverProf.prof].desc
-  elseif self.mode == "twin" then desc = "Commander Only (prototype): you steer only your Commander - WASD, aim with the mouse, Q/E/R swap guns, Space dashes. The computer runs every base, yours included, at the difficulty set on your row. Lose him and you lose."
+  elseif self.mode == "twin" then desc = "Commander Wars (prototype): you steer only your Commander - WASD, aim with the mouse, Q/E/R swap guns, Space dashes. The computer runs every base, yours included, at the difficulty set on your row. Lose him and you lose."
   else desc = "Same team number = allies. Hover a personality to see what it does." end
   lg.printf(desc, x0, ty + 4 * 46 + 4, 520)
   if RTS_SETUP.game == "standard" or self.mode == "twin" then
@@ -1426,7 +1443,7 @@ function Menu:options()
     menuMode = self.mode == "twin" and "twin" or "rts", arenaSetup = self.arena, craftSetup = self.craft,
   }
   if self.mode == "twin" then
-    -- Commander Only: you steer the Commander; AI v2 runs your side at the level picked for "You"
+    -- Commander Wars: you steer the Commander; AI v2 runs your side at the level picked for "You"
     o.twin, o.twinLevel = true, self.slots[1].level or 5
   end
   if self.savedMap then

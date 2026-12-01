@@ -15,7 +15,7 @@ Plain Lua on [LÖVE 11.5](https://love2d.org), with no other dependencies. Run i
 | `src/arena.lua`, `src/arena_ai.lua`, `src/jungle.lua` | Commander Arena: lanes, towers, creeps, the hero classes, the jungle |
 | `src/craft*.lua` | Commander Craft: races, workers, heroes, creep camps and its AI |
 | `src/squads.lua`, `src/squads_ai2.lua` | Commander of Heroes and War is Hell |
-| `src/twin.lua` | Commander Only (prototype): the twin-stick Commander, his three guns, aimed shots, the bot Commanders, pings and the portrait HUD |
+| `src/twin.lua` | Commander Wars (prototype): the twin-stick Commander, his three guns, aimed shots, the bot Commanders, pings and the portrait HUD |
 | `src/mods.lua` | Modifiers: Alien Tech, Dropships, Metal Alert, Post-Apocalypse, Groovy, scoring |
 | `src/automation.lua` | The Auto panel's standing orders |
 | `src/music.lua`, `src/sfx.lua`, `src/voice.lua`, `src/cries.lua` | Music, positional sound, the announcer, War is Hell's voices |
@@ -35,8 +35,8 @@ love . --autotest4 30 <seed> 128 ffa|2v2|3
 love . --crafttest 20 <seed> 5/5 [raceA,raceB] [classA,classB]
 love . --arenatest 25 <seed> <size> 1v1|2v2|1v2 <level> [class1,class2,...]
 love . --tourney <coh|wih|rts> [games] [level2|mix] [level1|mix] [fixed]
-love . --twintest 15 <seed> <size> 2|4|2v2 <level>   # Commander Only: every Commander on the twin-stick bot
-love . --twinsmoke [minutes]   # Commander Only with a scripted player: menu, keys, fire, dash, pings, HUD
+love . --twintest 15 <seed> <size> 2|4|2v2 <level>   # Commander Wars: every Commander on the twin-stick bot
+love . --twinsmoke [minutes]   # Commander Wars with a scripted player: menu, keys, fire, dash, pings, HUD
 tools/twinbatch.sh <games> <minutes> 2|4|2v2 <level> [size] [seed]   # many --twintest games: lengths, deaths, what hurt the Commanders (PA_TWINDBG=<team|0> traces the bots)
 ```
 

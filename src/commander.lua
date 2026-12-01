@@ -62,8 +62,9 @@ for _, u in ipairs(C.upgrades) do C.byKey[u.key] = u end
 function C.offer(rng, e)
   local pool = {}
   for _, u in ipairs(C.upgrades) do
-    -- (Commander Only: he doesn't build, so the building upgrades aren't offered)
-    if not e.taken[u.key] and not (e.twin and (u.key == "engineer" or u.key == "nanolathe")) then pool[#pool + 1] = u end
+    -- (Commander Wars: he doesn't build, so the building upgrades aren't offered)
+    -- (and only his drop pod heals him there, so no Nano Regeneration either)
+    if not e.taken[u.key] and not (e.twin and (u.key == "engineer" or u.key == "nanolathe" or u.key == "regen")) then pool[#pool + 1] = u end
   end
   local out = {}
   for _ = 1, math.min(2, #pool) do
