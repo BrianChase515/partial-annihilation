@@ -823,11 +823,127 @@ local function wihScript()
   saveAudio()
 end
 
+---------------------------------------------------------------------------
+-- Commander Wars: 45 seconds - the Commander, his guns and dash, the war around him, the
+-- orders wheel, a duel, his face, a nuke
+local function twinScript()
+  frame()
+  hookAudio()
+  local TW = require("src.twin")
+  -- (a pointer of its own, for the orders wheel)
+  local mpos = { 1240, 700 } -- (parked over the bottom bar: no hover tooltips on the map)
+  love.mouse.setPosition = function(x, y) mpos[1], mpos[2] = x, y end
+  love.mouse.getPosition = function() return mpos[1], mpos[2] end
+  -- (your side a little stronger: a trailer shows your war going somewhere)
+  aiGame({ size = 96, water = 0.25, seed = 4242, twin = true, aiV2 = true, twinLevel = 7, level1 = 7,
+    players = { { ally = 1, level = 7 }, { ally = 2, level = 5 } } })
+  local w = game.world
+  local c, e2 = w.teams[1].commander, w.teams[2].commander
+  -- (his level-up cards are taken at once: an offer popping up would sit under the captions)
+  local scene0 = scene
+  local function scene(text, sec, each, opts)
+    return scene0(text, sec, function(k, n)
+      while #c.offers > 0 do w:chooseUpgrade(c, 1) end
+      if each then each(k, n) end
+    end, opts)
+  end
+  cleanNotices = true
+  simFast(260)
+  game.cam.zoom = TW.ZOOM
+  -- wait for him to be in a fight
+  for _ = 1, 30 do
+    local b = c.twin.botS
+    if b and b.tgt and b.tgt.alive and U.dist(c.x, c.y, b.tgt.x, b.tgt.y) < 380 then break end
+    simFast(3)
+  end
+  for _ = 1, 10 do game:update(1 / 30) end -- (let the camera settle on him)
+  scene("COMMANDER WARS  -  you are the Commander", 4)
+  scene("Move, aim, fire: every shot flies where it's aimed", 5)
+  scene("Dash straight through enemy fire", 4, function(i)
+    if i % 16 == 2 then c.twin.dashCd = 0; c.twin.ctl = c.twin.ctl or {}; c.twin.ctl.dash = true end
+  end)
+  -- the three guns (the bot keeps its hands off the choice for the shot)
+  local b = c.twin.botS
+  local order = { "cannon", "rockets", "flak" }
+  scene("Three guns: Cannon for Commanders, Rockets for armour, Flak for the sky", 5, function(i)
+    if b then b.icptUntil = w.time + 1 end
+    c.twin.ctl.weapon = order[math.floor((i - 1) / 25) % 3 + 1]
+  end)
+  if b then b.icptUntil = nil end
+  -- the war around him, wide
+  game.twinCamOff = true
+  game.cam.zoom = 0.8
+  for _ = 1, 5 do simFast(20); if focusFight(25) >= 25 then break end end
+  scene("The computer runs the war - your base, your army, theirs", 6, function(i) if i % 20 == 0 then focusFight(10) end end)
+  game.twinCamOff = nil
+  game.cam.zoom = TW.ZOOM
+  for _ = 1, 10 do game:update(1 / 30) end
+  -- the orders wheel: the pointer sweeps from Guard me round to Attack
+  local W2, H2 = love.graphics.getDimensions()
+  local cx, cy = W2 / 2, H2 / 2 - 40
+  local nD = #TW.DOCTRINES
+  local function at(k) return (k - 1) / nD * math.pi * 2 - math.pi / 2 end
+  cleanNotices = false
+  scene("Radio your army: hold Tab for standing orders", 5, function(i, n)
+    if i == 4 then TW.openWheel(game, false) end
+    local f = math.min(1, math.max(0, (i - 8) / (n * 0.55)))
+    local a = at(2) + (at(4) - at(2)) * f
+    mpos[1], mpos[2] = cx + math.cos(a) * 130, cy + math.sin(a) * 130
+    if i == n - 14 then TW.closeWheel(game, true); mpos[1], mpos[2] = 1240, 700 end
+  end, { capY = 44 })
+  cleanNotices = true
+  -- the duel: their Commander walks into ours
+  local map = w.map
+  local tx, ty = map:tileAt(c.x + 250, c.y + 30)
+  local nx, ny = map:nearestTile(tx, ty, function(x, y) return map:passable("land", x, y) end, 10)
+  if nx then e2.x, e2.y = map:center(nx, ny) end
+  if e2.twin.botS then e2.twin.botS.retreat = false end
+  c.invulnUntil, e2.invulnUntil = nil, nil
+  local hp1, hp2 = c.hp, e2.hp
+  scene("Duel their Commander - he dodges too", 5, function()
+    -- (nobody dies in a trailer)
+    if c.hp < c.maxhp * 0.5 then c.hp = c.maxhp * 0.5 end
+    if e2.hp < e2.maxhp * 0.5 then e2.hp = e2.maxhp * 0.5 end
+  end)
+  c.invulnUntil, e2.invulnUntil = 1e9, 1e9
+  -- his face
+  scene("He takes a beating - and he lets you know", 4, function(i)
+    c.hp = c.maxhp * 0.17
+    c.twin.face.lastHp = c.hp
+    if i % 12 == 1 then c.twin.face.shake = 0.7 end
+    if i >= 18 then game.twinQuip = { text = "Fuck off, I'm working.", t = love.timer.getTime() - 0.5 } end
+  end, { capY = 70 })
+  game.twinQuip = nil
+  -- (patch him up for the rest: only his drop pod may heal him, so tell that rule first)
+  c.twin.hpMark, e2.twin.hpMark = nil, nil
+  c.hp, e2.hp = hp1, hp2
+  -- a nuke: launched off camera, the landing on it
+  local ai1 = TW.aiOf(game, 1)
+  local x, y
+  if ai1 then x, y = ai1:bestNukeTarget() end
+  if not x then x, y = w.teams[2].startX, w.teams[2].startY end
+  c.nukes, c.nukeReady = 1, w.time
+  w:launchNuke(c, x, y)
+  local CMD = require("src.commander")
+  local fly = U.dist(c.x, c.y, x, y) / CMD.NUKE_SPEED
+  game.twinCamOff = true
+  game.cam.zoom = 0.9
+  simFast(math.max(0, fly - 2.2))
+  center(x, y)
+  scene("Level up, choose your cards - and nuke them", 4, function() center(x, y) end)
+  -- the end card
+  game.twinCamOff = nil
+  game.cam.zoom = TW.ZOOM
+  for _ = 1, 10 do game:update(1 / 30) end
+  scene("COMMANDER WARS  -  now in Partial Annihilation", 3)
+  saveAudio()
+end
+
 function S.start(fn, m)
   startFn = fn
   mode = m or "rts"
   co = coroutine.create(function()
-    if mode == "arena" then arenaScript() elseif mode == "craft" then craftScript() elseif mode == "battle" then battleScript() elseif mode == "coh" then cohScript() elseif mode == "wih" then wihScript() else rtsScript() end
+    if mode == "arena" then arenaScript() elseif mode == "craft" then craftScript() elseif mode == "battle" then battleScript() elseif mode == "coh" then cohScript() elseif mode == "wih" then wihScript() elseif mode == "twin" then twinScript() else rtsScript() end
     log("DONE frames", frameNo)
   end)
 end

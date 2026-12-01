@@ -1503,6 +1503,7 @@ end
 -- Camera: follows the Commander, leaning toward where he aims
 
 function TW.updateCamera(game, dt)
+  if game.twinCamOff then return false end -- (the trailer tool frames its own shots)
   local w = game.world
   local c = w.teams[1].commander
   if not c or not c.alive then return false end
