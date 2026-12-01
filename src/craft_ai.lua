@@ -70,8 +70,10 @@ function AI.params(L)
     focusHero = L >= 5, skillChance = 0.25 + 0.07 * L,
     heroRetreat = 0.2 + 0.02 * L,
     regroupRatio = 1.05 + 0.05 * L,
-    -- (like Annihilation's computer, which out-earns you from level 3: here from level 4)
-    goldMul = ({ nil, nil, nil, 1.05, 1.1, 1.15, 1.2, 1.3, 1.4, 1.5 })[L],
+    -- (like Annihilation's computer, which out-earns you by 24% at level 5: here 20%)
+    goldMul = ({ nil, nil, nil, 1.1, 1.2, 1.25, 1.3, 1.4, 1.5, 1.6 })[L],
+    -- the hunting party goes for your units when it's this much stronger where they are
+    huntRatio = math.max(1.1, 1.6 - 0.05 * L),
   }
 end
 
@@ -112,6 +114,11 @@ function AI.new(world, team, level, opts)
     self.postState, self.tgtState = {}, {}
     self.posture = "creep"
   end
+  -- maps with one way into a base (the Horseshoes) need no army at home; on the others a few
+  -- units stay back as a home guard (and one more tower goes up) while the rest go hunting
+  local tp = world.map.template
+  self.openMap = not (tp == "horseshoe" or tp == "classic")
+  if self.openMap and not P.legacy and L >= 3 then P.towers = P.towers + 1 end
   local tm = world.teams[team]
   tm.goldMul = P.goldMul -- the top difficulties mine faster (the menu says so)
   for _, h in ipairs(C.heroesOf(world, team, true)) do h.aiLevel = L end
@@ -928,7 +935,9 @@ function AI:army(tm)
   if not self.P.legacy and self.posture ~= "turtle" and t > self.P.expandAt - 60 and self:count(self.race.hall, true) < 2 then
     clearing = self:expansionGuard() ~= nil
   end
-  local camp = self.P.creep and (self.P.legacy or self.posture == "creep" or food < 6 or clearing) and self:creepTarget(fighters, food)
+  -- (the old habits creep here by posture; the hunting party below does it now, after the wave
+  -- check - only clearing our next mine's camp comes first)
+  local camp = self.P.creep and (self.P.legacy or clearing) and self:creepTarget(fighters, food)
   if camp and clearing and camp == self:expansionGuard() and (self.clearNote or 0) < t then
     self.clearNote = t + 60
     Tel.note(w, "expand", self.team, "clearing the camp at our next gold mine")
@@ -1009,6 +1018,30 @@ function AI:army(tm)
       end
     end
   end
+  -- (our hero two or more levels behind theirs: catch up by hunting first, unless our army is
+  -- far bigger - a wave led by an under-levelled hero just feeds theirs)
+  if not self.P.legacy and not broke and not outmatched and t < 1200 then
+    local mh, th = 0, 0
+    for _, h in ipairs(C.heroesOf(w, self.team, false)) do mh = math.max(mh, h.clevel or 0) end
+    for tt = 1, w.np do
+      if w:hostile(tt, self.team) then for _, h in ipairs(C.heroesOf(w, tt, false)) do th = math.max(th, h.clevel or 0) end end
+    end
+    if th >= mh + 2 then
+      local mine, theirs = strength(fighters), 0
+      for _, o in ipairs(w.entities) do
+        if o.alive and o.team and o.team > 0 and w:hostile(o.team, self.team) and o.def.weapon and not o.def.building and not o.def.worker then
+          theirs = theirs + o.hp * (o.def.weapon.damage / o.def.weapon.reload)
+        end
+      end
+      if mine < theirs * 1.6 then
+        outmatched = true
+        if t >= (self.lvlNote or 0) then
+          self.lvlNote = t + 60
+          Tel.note(w, "wave", self.team, string.format("holding the wave: our hero is level %d, theirs %d - hunting first", mh, th))
+        end
+      end
+    end
+  end
   -- out of gold for good: no point waiting, go and finish it
   if not outmatched and (food >= need or (tm.foodUsed or 0) >= D.CRAFT.FOOD_CAP - 6 or broke) then
     self.mode = "attack"
@@ -1018,6 +1051,9 @@ function AI:army(tm)
     end
     return
   end
+  -- 4b. no wave yet: the hunting party - the hero and the army with him - goes after creeps and
+  -- after the enemy's units wherever it's clearly the stronger side
+  if not self.P.legacy and self:hunt(fighters) then return end
   -- 5. otherwise: gather at the rally point
   self.mode = "gather"
   local hx, hy = self:rallyPoint()
@@ -1026,6 +1062,165 @@ function AI:army(tm)
       w:issue(u, { type = "amove", x = hx + self.rng:random(-90, 90), y = hy + self.rng:random(-90, 90) })
     end
   end
+end
+
+---------------------------------------------------------------------------
+-- The hunting party: how a player levels heroes. New units walk out to the hero, and the party
+-- hunts creep camps and the enemy's units - workers at a mine, a lone unit, a hurt hero, a
+-- small army - wherever it is clearly stronger than what's around them (their nearby troops,
+-- towers, and the workers a hall could call To Arms). On maps with more than one way into the
+-- base a small home guard stays behind.
+
+function AI:homeGuard(fighters)
+  if not self.openMap then return {}, fighters end
+  local G = math.floor(1 + 0.6 * self.level) -- food of units that stay home (level 5: 4)
+  local total = 0
+  for _, u in ipairs(fighters) do if u.key ~= "commander" then total = total + (u.def.cost.food or 0) end end
+  if total < G * 2 then return {}, fighters end -- (a small army goes out whole: the hero needs it)
+  local hx, hy = self:rallyPoint()
+  local list = {}
+  for _, u in ipairs(fighters) do if u.key ~= "commander" then list[#list + 1] = u end end
+  table.sort(list, function(a, b) return U.dist2(a.x, a.y, hx, hy) < U.dist2(b.x, b.y, hx, hy) end)
+  local guard, gset, f = {}, {}, 0
+  for _, u in ipairs(list) do
+    if f >= G then break end
+    guard[#guard + 1] = u; gset[u] = true; f = f + (u.def.cost.food or 0)
+  end
+  local party = {}
+  for _, u in ipairs(fighters) do if not gset[u] then party[#party + 1] = u end end
+  return guard, party
+end
+
+-- what stands around (x, y) on the enemy's side: their fighters, towers in range, and the
+-- workers a hall nearby could call To Arms
+function AI:defenseAt(x, y)
+  local w = self.world
+  local s = 0
+  w:query(x, y, 950, function(o)
+    if o.alive and not o.dormant and not o.neutral and o.team and o.team > 0 and w:hostile(o.team, self.team) and o.def.weapon then
+      local d = U.dist(o.x, o.y, x, y)
+      local sv = o.hp * (o.def.weapon.damage / o.def.weapon.reload)
+      if o.def.building then
+        if d < (o.def.weapon.range or 300) + 120 then s = s + sv end
+      elseif o.def.worker then
+        -- (workers by a hall can be called up, and hit a lot harder then)
+        local hall
+        w:query(o.x, o.y, C.ARMS_R, function(b) if b.alive and b.team == o.team and b.def.hall then hall = b end end)
+        if hall and d < 600 then s = s + sv * C.ARMS_DMG / C.ARMS_ARMOR * 0.7 elseif d < 300 then s = s + sv end
+      elseif d < 850 then
+        -- (an army a little way off joins the fight: count it too)
+        s = s + sv * (o.key == "commander" and 1.8 or 1)
+      end
+    end
+  end)
+  return s
+end
+
+function AI:preyTarget(party, lead)
+  local w = self.world
+  local mine = 0
+  for _, u in ipairs(party) do
+    mine = mine + u.hp * ((u.def.weapon and u.def.weapon.damage or 5) / (u.def.weapon and u.def.weapon.reload or 1)) * (u.key == "commander" and 1.8 or 1)
+  end
+  local reach = 1900 + 60 * self.level
+  local best, bs
+  for _, o in ipairs(w.entities) do
+    if o.alive and not o.dormant and not o.neutral and o.team and o.team > 0 and w:hostile(o.team, self.team)
+      and not o.def.building and not o.inMine then
+      local d = U.dist(o.x, o.y, lead.x, lead.y)
+      if d < reach then
+        -- (cheap test first: score, then only the best few get the costly strength check)
+        local sc = d
+        if o.def.worker then sc = sc * 0.75 end
+        if o.key == "commander" and o.hp < o.maxhp * 0.5 then sc = sc * 0.6 end
+        if not bs or sc < bs then
+          if mine > self:defenseAt(o.x, o.y) * self.P.huntRatio then best, bs = o, sc end
+        end
+      end
+    end
+  end
+  return best, bs
+end
+
+function AI:hunt(fighters)
+  local w = self.world
+  local t = w.time
+  local guard, party = self:homeGuard(fighters)
+  -- the home guard waits in front of the hall
+  if #guard > 0 then
+    local hx, hy = self:rallyPoint()
+    for _, u in ipairs(guard) do
+      if U.dist(u.x, u.y, hx, hy) > 300 and (#u.orders == 0 or (u.orders[1].hunt)) then
+        w:issue(u, { type = "amove", x = hx + self.rng:random(-90, 90), y = hy + self.rng:random(-90, 90) })
+      end
+    end
+  end
+  if #party == 0 then return false end
+  if t < (self.huntPause or 0) then return false end
+  local lead
+  for _, u in ipairs(party) do if u.key == "commander" then lead = u; break end end
+  if not lead then
+    local ln = -1
+    for _, u in ipairs(party) do
+      local n = 0
+      for _, v in ipairs(party) do if U.dist2(u.x, u.y, v.x, v.y) < 400 * 400 then n = n + 1 end end
+      if n > ln then lead, ln = u, n end
+    end
+  end
+  local pf = 0
+  for _, u in ipairs(party) do pf = pf + (u.key == "commander" and 4 or (u.def.cost.food or 0)) end
+  -- a fight going wrong: fall back home and wait a little (a lost hunting party is the enemy
+  -- hero's experience - the way a game snowballs)
+  local mineS, theirS = 0, 0
+  for _, u in ipairs(party) do
+    if U.dist(u.x, u.y, lead.x, lead.y) < 700 then mineS = mineS + strength({ u }) * (u.key == "commander" and 1.8 or 1) end
+  end
+  for _, o in ipairs(w.entities) do
+    if o.alive and not o.dormant and o.team and o.team > 0 and w:hostile(o.team, self.team) and o.def.weapon and not o.def.worker
+      and U.dist(o.x, o.y, lead.x, lead.y) < 700 then
+      theirS = theirS + strength({ o }) * (o.key == "commander" and 1.8 or (o.def.building and 0.8 or 1))
+    end
+  end
+  if theirS > mineS * (1.05 - 0.02 * self.level) then
+    self.huntPause = t + 25
+    self.mode = "regroup"
+    self.regroupUntil = t + 20
+    Tel.note(w, "hunt", self.team, "hunting party falls back: the fight is going against it")
+    local hx, hy = self:rallyPoint()
+    for _, u in ipairs(party) do w:issue(u, { type = "move", x = hx + self.rng:random(-80, 80), y = hy + self.rng:random(-80, 80) }) end
+    return true
+  end
+  local camp = self.P.creep and self:creepTarget(party, pf)
+  local campD = camp and U.dist(camp.x, camp.y, lead.x, lead.y)
+  local prey, preyS = nil, nil
+  if self.level >= 3 then prey, preyS = self:preyTarget(party, lead) end
+  local tx, ty, what
+  if prey and (not campD or preyS * 0.8 < campD) then
+    tx, ty, what = prey.x, prey.y, prey
+  elseif camp then
+    tx, ty, what = camp.x, camp.y, camp
+  else
+    return false
+  end
+  self.mode = "hunt"
+  if what ~= self.huntWhat and w.tel and t >= (self.huntNote or 0) then
+    self.huntNote = t + 20
+    Tel.note(w, "hunt", self.team, what == camp and "hunting party: a creep camp"
+      or string.format("hunting party: their %s%s", what.def.name or what.key, what.def.worker and " (a worker)" or ""))
+  end
+  self.huntWhat = what
+  for _, u in ipairs(party) do
+    local o = u.orders[1]
+    if u ~= lead and U.dist(u.x, u.y, lead.x, lead.y) > 700 and not self:enemyNear(u.x, u.y, 400) then
+      -- (new units from the barracks, a risen hero: walk out to the party)
+      if not (o and o.join and U.dist(o.x, o.y, lead.x, lead.y) < 300) then
+        w:issue(u, { type = "amove", x = lead.x, y = lead.y, join = true, hunt = true })
+      end
+    elseif not o or o.type == "move" or (o.type == "amove" and U.dist(o.x, o.y, tx, ty) > 220) then
+      w:issue(u, { type = "amove", x = tx, y = ty, hunt = true })
+    end
+  end
+  return true
 end
 
 -- the enemy is beaten but not finished: every fighter goes for the nearest of their buildings

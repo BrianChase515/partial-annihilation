@@ -159,8 +159,10 @@ Switch the title screen to **COMMANDER CRAFT** for a classic fantasy-RTS ruleset
   - **Workers like a player's:** about 13 by 3:00 and 20 on two mines soon after. Wood piling up doesn't shrink the workforce: it moves workers to gold and takes another mine. A raided economy rebuilds its workers before teching up.
   - **It expands for real:** around 4 minutes it clears the camp guarding its next gold mine on purpose and builds a hall there.
   - **It rebuilds after a lost fight:** with its army wiped out, every coin goes into troops (no tech, no research) until it has an army again.
-  - **It out-earns you a little,** like Annihilation's computer: from level 4 it mines faster (5% at level 4, 10% at 5, up to 50% at 10; the menu says so).
-  - **It hunts like you do:** a hero of level 3 or more goes creeping with a small escort, and only camps close by your halls are off limits, so a player who clears their own side early doesn't leave it with nothing to hunt.
+  - **It out-earns you a little,** like Annihilation's computer: from level 4 it mines faster (10% at level 4, 20% at 5, up to 60% at 10; the menu says so).
+  - **It hunts like you do:** between attacks its hero leads a hunting party, and new units walk out to join him. It hunts creep camps, and from level 3 your units too (workers at a mine, a lone unit, a hurt hero, a small army) wherever it's clearly the stronger side, counting your troops, towers, and the workers your halls could call To Arms. A hero of level 3 or more creeps with a small escort, and only camps right by your halls are off limits.
+  - **It levels its hero before it attacks:** with its hero two or more levels behind yours it holds its waves (unless its army is far bigger) and keeps hunting, and a hunting party that's losing a fight falls back home instead of feeding your hero.
+  - **A home guard where it matters:** on maps with more than one way into a base, a few units (4 food at level 5) stay home and it builds one more tower. On the Horseshoes, with one way in, everything goes hunting.
   - **Its hero respects yours:** it won't take on a hero two or more levels above it without an army, and it gets out sooner against a stronger one.
   - **Workers fight or run:** against a raid its army can't stop in time it calls To Arms if the workers can win it, and otherwise pulls them back behind the hall.
   - **It creeps with a real army,** not the hero and a grunt.
@@ -180,7 +182,7 @@ Switch the title screen to **COMMANDER CRAFT** for a classic fantasy-RTS ruleset
   Extra camps go on open ground away from bases and mines, and always come in pairs (one on each side, mirrored or rotated like the map), so the map's layout and fairness never change. Camps nearer a base are small; out in the middle ground they're medium.
 - **The computer creeps too.** Its hero and army go camp-hunting when that is the better use of their time, mostly early on and while the hero is low level.
 - **Melee matters.** Swords, axes and cavalry have to reach their target; ranged units and towers can hit flyers; siege wrecks buildings; casters heal, slow and bloodlust on their own.
-- **A computer opponent (difficulty 1-10)** that works its economy, creeps with its heroes, expands, techs up and attacks. From level 4 it also mines faster than you (10% at level 5, 50% at 10).
+- **A computer opponent (difficulty 1-10)** that works its economy, creeps with its heroes, expands, techs up and attacks. From level 4 it also mines faster than you (20% at level 5, 60% at 10).
 - **Its own soundtrack**: seven fantasy suites (Banners of Dawn, Drums of the Warband, Moonlit Grove, Frostpeak Vigil, Caravan of Sands, The Elven Watch, Siege of Ironhold). Annihilation has its own eight; the Arena mixes the orchestral and fantasy suites.
 
 ## Commander Arena

@@ -420,7 +420,7 @@ function Menu:drawCraftInfo(x0, y, w, h, hoverRace, hoverHero)
     desc = "Difficulty " .. L .. " (" .. LEVEL_NAMES[L] .. "): " .. (L <= 2 and "few workers, forgets chores, attacks with whatever it has." or
       L <= 4 and "a so-so economy, techs late, pokes at you early." or
       L <= 6 and "a full economy, creeps with its hero, attacks when it's ahead, focuses hurt heroes." or
-      "tight macro, early tech and expansion, picks its fights.") .. (L >= 4 and string.format(" Mines %d%% faster than you.", ({ 0, 0, 0, 5, 10, 15, 20, 30, 40, 50 })[L]) or "")
+      "tight macro, early tech and expansion, picks its fights.") .. (L >= 4 and string.format(" Mines %d%% faster than you.", ({ 0, 0, 0, 10, 20, 25, 30, 40, 50, 60 })[L]) or "")
   else
     desc = "Destroy every enemy building. Hover a race or hero to read about it."
   end
