@@ -850,6 +850,34 @@ function R.drawWorld(cam, game)
   if world.arena and world.arena.jungle then require("src.jungle").draw(world) end
   if world.craft then require("src.craft_ui").drawWorld(world, x0, y0, x1, y1, list) end
   for _, e in ipairs(list) do R.drawEntity(e, cam, sel[e]) end
+  -- melee swings: a blade sweeps across the target's side over a quarter of a second, with a
+  -- fading arc behind it (cheap: a few lines, only for units that swung just now)
+  for _, e in ipairs(list) do
+    local st = e.swingT
+    if st and e.alive then
+      local age = world.time - st
+      if age >= 0 and age < 0.26 then
+        local p = age / 0.26
+        local r = (e.def.radius or 10)
+        local reach = r + 9 + (e.key == "commander" and 6 or 0)
+        local dir = e.swingDir or 1
+        local a0 = e.swingA - dir * 1.1
+        local a = a0 + dir * 2.2 * (1 - (1 - p) ^ 2)
+        local cr, cg, cb = teamColor(e.team)
+        -- the trail: the arc already swept, fading out
+        lg.setLineWidth(3)
+        lg.setColor(1, 1, 1, 0.35 * (1 - p))
+        lg.arc("line", "open", e.x, e.y, reach, math.min(a0, a), math.max(a0, a), 10)
+        -- the blade
+        lg.setLineWidth(2.5)
+        lg.setColor(0.88, 0.9, 0.95, 1 - p * 0.6)
+        lg.line(e.x + math.cos(a) * (r * 0.5), e.y + math.sin(a) * (r * 0.5), e.x + math.cos(a) * reach, e.y + math.sin(a) * reach)
+        lg.setColor(cr * 0.7, cg * 0.7, cb * 0.7, 1 - p * 0.6)
+        lg.circle("fill", e.x + math.cos(a) * (r * 0.5), e.y + math.sin(a) * (r * 0.5), 2)
+        lg.setLineWidth(1)
+      end
+    end
+  end
 
   -- build beams: a glowing nano-lathe beam from the builder's emitter to a spot that sweeps over
   -- what it's building, pulses running along it and sparks where it lands. (Commander Craft's

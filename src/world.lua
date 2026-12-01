@@ -1360,6 +1360,11 @@ end
 
 function W:fire(e, o, wov)
   local w = wov or e.def.weapon
+  -- melee: remember the swing (the renderer sweeps a blade toward the target for a moment)
+  if e.def.melee or (e.mods and e.mods.melee) then
+    e.swingT, e.swingA = self.time, math.atan2(o.y - e.y, o.x - e.x)
+    e.swingDir = -(e.swingDir or 1) -- (alternate forehand and backhand)
+  end
   local tx, ty = o.x, o.y
   if w.ballistic and not o.def.building then
     -- slight inaccuracy for artillery and bombs
