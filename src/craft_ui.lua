@@ -268,7 +268,7 @@ CU.ORDERS = {
   { "flee", "Flee", "F", "A selected hero flees to your hall (+50% speed) and heals there. Only heroes flee: units fight on, and lost ones are rebuilt." },
   { "army", "Army", "Ctrl+A", "Select every fighting unit (not workers)." },
   { "builder", "Worker", "Tab", "Jump to the next idle worker. Shift+Q trains one at your hall from anywhere." },
-  { "arms", "To Arms", "J", "To Arms: the workers of the selected town hall (or the one nearest the middle of the screen) drop their jobs and run to the hall to trade their tools for weapons and armor - double damage and half the damage taken, against their usual work gear. Half take blades, half take slings (range 240, hit flyers, and keep their distance), so a hero can't simply outrun them all. Then they fight anything near that hall (gold ring: arming up, red: armed). Each worker answers its nearest hall, so with two halls each calls its own crew. Press again for Back to Work: they go back to the hall to disarm (grey), then to the job they left; they also stand down on their own once the hall has been quiet for 12 s." },
+  { "arms", "To Arms", "J", "To Arms: the workers of the selected town hall (or the one nearest the middle of the screen) drop their jobs and run to the hall to trade their tools for weapons and armor - +50% damage and a third less damage taken, against their usual work gear. Half take blades, half take slings (range 240, hit flyers, and keep their distance), so a hero can't simply outrun them all. Then they fight anything near that hall (gold ring: arming up, red: armed). Each worker answers its nearest hall, so with two halls each calls its own crew. Press again for Back to Work: they go back to the hall to disarm (grey), then to the job they left; they also stand down on their own once the hall has been quiet for 12 s." },
   { "cmd", "Hero", "C", "Several heroes selected: switch which one Q W E R control (the selection stays). Otherwise: jump to your next hero. Shift+C always jumps." },
   { "follow", "Follow", "L", "Camera follows the selection." },
   { "help", "Help", "F1", "All controls and tips." },
@@ -310,7 +310,7 @@ function CU.orderButtons(game)
       b.label, b.tip = o[2], o[4]
       if o[1] == "arms" and armsHall and armsHall.armsOn then
         b.label, b.armsOn = "To Work", true
-        b.tip = "Back to Work: this hall's militia go back to the hall to hang up their weapons (losing the double damage and armor), then to the jobs they left."
+        b.tip = "Back to Work: this hall's militia go back to the hall to hang up their weapons (losing the extra damage and armor), then to the jobs they left."
       end
     end
     list[#list + 1] = b
@@ -347,7 +347,7 @@ Economy
   Workers (Peasants / Peons): right-click a GOLD MINE to mine (one worker inside at a time, 5 per mine at most),
   right-click a TREE to chop wood. They carry it to your hall (wood also to a Lumber Mill / War Mill).
   New workers start gathering by themselves. Tab = next idle worker, Shift+Q = train a worker from anywhere.
-  J = To Arms: the hall's workers run to it to arm up (double damage, half damage taken; half get slings), then fight near it;
+  J = To Arms: the hall's workers run to it to arm up (+50% damage, a third less damage taken; half get slings), then fight near it;
   J again sends them back to the hall to disarm, then to work. Each worker answers its nearest hall. Mines run dry: the middle mine is the big one,
   guarded by creeps - kill them for gold and hero experience.
   Everything is paid in full when you order it (right-click a queued unit to cancel and get it back).

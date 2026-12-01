@@ -65,7 +65,7 @@ function AI.params(L)
     attackFood = L <= 3 and (10 + 2 * L) or (20 + L),
     smart = L >= 4, attackRatio = math.max(1.05, 1.55 - 0.06 * L), -- (level 5 goes in a quarter stronger)
     towers = L >= 6 and 2 or (L >= 4 and 1 or 0),
-    research = 0.1 + 0.08 * L,
+    research = math.min(1, 0.15 + 0.1 * L), -- (upgrades are worth more now: level 5 takes them two times in three)
     creep = L >= 3, creepRatio = 1.4 - 0.06 * L,
     focusHero = L >= 5, skillChance = 0.25 + 0.07 * L,
     heroRetreat = 0.2 + 0.02 * L,

@@ -160,14 +160,21 @@ end
 -- per-class Craft adjustments (Arena keeps its own numbers)
 C.ROLE_TUNING = {
   -- the tank: holds the line, doesn't win fights alone
-  juggernaut = function(c) c.mods.dmg = c.mods.dmg * 0.72; c.mods.skillDmg = (c.mods.skillDmg or 1) * 0.8 end,
+  -- (it was cut to 72% weapon / 80% skills and won 2 of 14 test games: now the tank it's meant to be)
+  juggernaut = function(c) c.maxhp = math.floor(c.maxhp * 1.15); c.hp = c.maxhp; c.mods.dmg = c.mods.dmg * 1.1 end,
   -- the support: less personal punch, but his army hits harder from the start (Aura: Might)
-  warden = function(c) c.mods.dmg = c.mods.dmg * 0.75; c.mods.auraMight = true; c.taken.might = true end,
+  -- (his aura multiplies the stronger units now, and he won about 63% of test games: a little frailer)
+  warden = function(c) c.mods.dmg = c.mods.dmg * 0.7; c.maxhp = math.floor(c.maxhp * 0.9); c.hp = c.maxhp; c.mods.auraMight = true; c.taken.might = true end,
+  -- (won about a quarter of test games: a little sturdier and harder hitting)
+  ascetic = function(c) c.mods.dmg = c.mods.dmg * 1.15; c.maxhp = math.floor(c.maxhp * 1.2); c.hp = c.maxhp end,
+  -- (both won about 70% of test games: skills trimmed)
+  spiritcaller = function(c) c.mods.skillDmg = (c.mods.skillDmg or 1) * 0.85 end,
+  elementalist = function(c) c.mods.skillDmg = (c.mods.skillDmg or 1) * 0.85 end,
   -- the ranged carry: weak early, grows more per level than anyone
   -- the ranged carry: fragile and weak in a brawl, but quicker on his feet than anyone (keep them at
   -- the edge of his long range) and growing more per level
   ranger = function(c)
-    c.mods.dmg = c.mods.dmg * 1.3; c.mods.levelDmg = 1.05
+    c.mods.dmg = c.mods.dmg * 1.15; c.mods.levelDmg = 1.05 -- (was 1.3: won two games in three in testing)
     c.maxhp = math.floor(c.maxhp * 1.15); c.hp = c.maxhp
     c.mods.speed = (c.mods.speed or 1) * 1.1
   end,
@@ -423,10 +430,21 @@ end
 
 local function isMelee(e) return e.def.melee or (e.mods and e.mods.melee) end
 
+-- the rank and file hit harder than the Arena numbers they started from: heroes were doing
+-- 55-65% of all the damage in a game and buildings took ages to bring down (workers and
+-- heroes keep their own numbers; summons count as units)
+C.UNIT_DMG = tonumber(os.getenv("PA_UNITDMG") or 1.3)
+-- Blacksmith / War Mill research: how much each level of Weapons and Armor is worth. It was
+-- +12% / -9% a level, far behind a hero's +15% a level (and his cards); now the late army keeps
+-- up. Workers - and so To Arms militia - don't get these: tools, not soldiers' kit
+C.WEAP_STEP = tonumber(os.getenv("PA_WEAP") or 0.2)
+C.ARMOR_STEP = tonumber(os.getenv("PA_ARMOR") or 0.12)
+
 function C.damageMul(w, e, o)
   local m = 1
+  if e.key ~= "commander" and not e.def.worker and not e.def.building then m = m * C.UNIT_DMG end
   local tm = w.teams[e.team]
-  if e.key ~= "commander" and not e.def.building and tm and tm.weap then m = m * (1 + 0.12 * tm.weap) end
+  if e.key ~= "commander" and not e.def.building and not e.def.worker and tm and tm.weap then m = m * (1 + C.WEAP_STEP * tm.weap) end
   if e.mods and e.mods.craftDmg then m = m * e.mods.craftDmg end
   if o and o.def.building then
     local wpn = e.def.weapon
@@ -441,7 +459,7 @@ end
 function C.armorMul(w, o, attacker)
   local m = o.def.armor or 1
   local tm = w.teams[o.team]
-  if tm and tm.armor and not o.def.building and o.key ~= "commander" and o.team > 0 then m = m * (1 - 0.09 * tm.armor) end
+  if tm and tm.armor and not o.def.building and not o.def.worker and o.key ~= "commander" and o.team > 0 then m = m * (1 - C.ARMOR_STEP * tm.armor) end
   if o.mods and o.mods.rangedArmor and attacker and not isMelee(attacker) then m = m * o.mods.rangedArmor end
   if o.def.building and tm and tm.flags then
     if tm.flags.masonry then m = m * 0.8 end
@@ -558,7 +576,7 @@ end
 
 ---------------------------------------------------------------------------
 -- To Arms: a hall calls the workers around it to fight (a last-ditch defense). Each one first
--- runs to the hall to arm up (trading its tools for weapons and armor: double damage, half the
+-- runs to the hall to arm up (trading its tools for weapons and armor: +50% damage, a third less
 -- damage taken), then fights anything hostile near that hall. Back to Work (or a quiet spell)
 -- sends them back to the hall to disarm, and from there to the job each one left.
 -- Every worker belongs to its NEAREST hall: two halls close together (a tight cluster of
@@ -566,7 +584,7 @@ end
 C.ARMS_R = 900        -- workers this close to the hall answer the call
 C.ARMS_LEASH = 1200   -- militia don't chase past this far from their hall
 C.ARMS_QUIET = 12     -- seconds with no enemy near the hall before they go back on their own
-C.ARMS_DMG, C.ARMS_ARMOR = 2.0, 0.5
+C.ARMS_DMG, C.ARMS_ARMOR = tonumber(os.getenv("PA_ARMSDMG") or 1.5), tonumber(os.getenv("PA_ARMSARMOR") or 0.65) -- (x2 / 0.5 crushed equal food of any troops; this wins against a fresh raid and loses to an upgraded army)
 C.ARMS_AT = 40        -- how close to the hall's edge counts as "at the hall" (arming, disarming)
 
 local function enemyNearHall(w, hall, r)
