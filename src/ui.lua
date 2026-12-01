@@ -29,6 +29,7 @@ end
 function UI.overPanel(game, x, y)
   local w, h = love.graphics.getDimensions()
   if y >= h - UI.PANEL_H or y <= UI.TOP_H then return true end
+  if game.twin and require("src.twin").overPanel(game, x, y) then return true end
   for _, r in ipairs(game.world.squads and game.squadRows or {}) do
     if x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h then return true end
   end
@@ -2845,7 +2846,11 @@ function UI.draw(game)
     end
   end
 
-  if game.twin then require("src.twin").drawWheel(game) end
+  if game.twin then
+    -- (Commander Wars: the army panel where the plants would be, then the orders wheel over everything)
+    require("src.twin").drawArmyPanel(game)
+    require("src.twin").drawWheel(game)
+  end
   if not game.showHelp and not game.menuOpen then UI.drawPendingTip(game) else game.pendingTip = nil end
   if not game.menuOpen then UI.drawMercy(game) end
   if game.pingWheel then require("src.arena_ping").drawWheel(game) end

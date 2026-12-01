@@ -209,6 +209,12 @@ local function script(minutes)
   w:damage(c, 400, nil)
   run(0.1)
   check("portrait shakes when hit", c.twin.face.shake > 0)
+  -- the army panel: clicking group 4's row sends orders there; hovering it explains the ring
+  local UI2 = require("src.ui")
+  local rowY = UI2.TOP_H + 8 + 44 + 3 * 54 + 25
+  game:mousepressed(60, rowY, 1); game:mousereleased(60, rowY, 1)
+  check("clicking a group's row selects it", game.twinSel == 4, tostring(game.twinSel))
+  love.mouse.setPosition(8 + 236 - 26, UI2.TOP_H + 8 + 44 + 2 * 54 + 25) -- (group 3's ring, for the screenshot)
   -- the portrait badly busted up (then patched up again)
   local hp0 = c.hp
   c.hp = c.maxhp * 0.12

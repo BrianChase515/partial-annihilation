@@ -1695,6 +1695,162 @@ function TW.drawFace(game, c, x, y, s)
   lg.rectangle("line", x, y, s, s, 6)
 end
 
+-- the army panel (top left, where the RTS modes keep their plants): one row per group with
+-- its standing order, its units, and a ring that fills as they take the order up - over the
+-- radio, not all at once. Click a row (or the header) to choose who hears your orders
+local DOCCOL = { free = { 0.6, 0.66, 0.74 }, guard = { 0.4, 1, 0.5 }, home = { 0.45, 0.75, 1 }, attack = { 1, 0.45, 0.3 },
+  hunt = { 1, 0.3, 0.6 }, raid = { 1, 0.8, 0.3 } }
+TW.DOCCOL = DOCCOL
+
+local function panelRows(game)
+  local UI = require("src.ui")
+  local x, y, w = 8, UI.TOP_H + 8, 236
+  local rows = { header = { x = x, y = y, w = w, h = 40 } }
+  for g = 1, TW.GROUPS do rows[g] = { x = x, y = y + 44 + (g - 1) * 54, w = w, h = 50, g = g } end
+  rows.rect = { x = x, y = y, w = w, h = 44 + TW.GROUPS * 54 }
+  return rows
+end
+
+-- how far each group has come: units, how many have the order, how many are on a ping's errand
+local function groupStats(game)
+  local w = game.world
+  local ai = aiOf(game, 1)
+  local st = {}
+  for g = 1, TW.GROUPS do st[g] = { n = 0, have = 0, errand = 0, land = 0, air = 0, sea = 0 } end
+  for _, u in ipairs(w.entities) do
+    local g = u.alive and u.team == 1 and u.twinGroup
+    if g then
+      local s = st[g]
+      local want = (ai and ai.groupDoctrine and ai.groupDoctrine[g]) or "free"
+      s.n = s.n + 1
+      if (u.twinDoc or "free") == want then s.have = s.have + 1 end
+      if u.twinOrderUntil then s.errand = s.errand + 1 end
+      local d = u.def.domain
+      if d == "air" then s.air = s.air + 1 elseif d == "sea" or d == "sub" then s.sea = s.sea + 1 else s.land = s.land + 1 end
+    end
+  end
+  return st, ai
+end
+
+local function inside(r, x, y) return x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h end
+
+local function alive(game)
+  local c = game.world.teams[1].commander
+  return c and c.alive
+end
+
+function TW.overPanel(game, x, y)
+  return alive(game) and inside(panelRows(game).rect, x, y)
+end
+
+function TW.panelClick(game, x, y)
+  if not alive(game) then return false end
+  local rows = panelRows(game)
+  if not inside(rows.rect, x, y) then return false end
+  if inside(rows.header, x, y) then TW.select(game, "all") end
+  for g = 1, TW.GROUPS do if inside(rows[g], x, y) then TW.select(game, g) end end
+  return true
+end
+
+local function ring(lg, cx, cy, r, f, col)
+  lg.setLineWidth(4)
+  lg.setColor(0.15, 0.18, 0.22)
+  lg.circle("line", cx, cy, r)
+  if f > 0 then
+    lg.setColor(col[1], col[2], col[3], 0.95)
+    local a0 = -math.pi / 2
+    lg.arc("line", "open", cx, cy, r, a0, a0 + math.pi * 2 * math.min(1, f), 28)
+  end
+  lg.setLineWidth(1)
+end
+
+function TW.drawArmyPanel(game)
+  local lg = love.graphics
+  local R = require("src.render")
+  local font = R.font
+  local c = game.world.teams[1].commander
+  if not c or not c.alive then return end
+  local rows = panelRows(game)
+  local st, ai = groupStats(game)
+  local sel = game.twinSel or "all"
+  local mx, my = love.mouse.getPosition()
+  local rr = rows.rect
+  lg.setColor(0.05, 0.07, 0.1, 0.86)
+  lg.rectangle("fill", rr.x, rr.y, rr.w, rr.h, 6)
+  lg.setColor(0.25, 0.32, 0.4, 0.8)
+  lg.rectangle("line", rr.x, rr.y, rr.w, rr.h, 6)
+  -- header: who hears your orders now
+  local hd = rows.header
+  local hov = inside(hd, mx, my)
+  lg.setFont(font(13))
+  lg.setColor(0.95, 0.85, 0.5)
+  lg.print("YOUR ARMY", hd.x + 10, hd.y + 6)
+  lg.setFont(font(11))
+  lg.setColor(hov and 1 or 0.75, hov and 1 or 0.8, hov and 1 or 0.88)
+  lg.print("Orders go to: " .. TW.selLabel(sel), hd.x + 10, hd.y + 23)
+  local tip
+  for g = 1, TW.GROUPS do
+    local r = rows[g]
+    local s = st[g]
+    local d = (ai and ai.groupDoctrine and ai.groupDoctrine[g]) or "free"
+    local col = DOCCOL[d] or DOCCOL.free
+    local chosen = sel == g or sel == "all"
+    local over = inside(r, mx, my)
+    lg.setColor(over and 0.14 or 0.09, over and 0.17 or 0.11, over and 0.22 or 0.15, 0.95)
+    lg.rectangle("fill", r.x + 4, r.y, r.w - 8, r.h, 5)
+    if chosen then
+      lg.setColor(1, 0.85, 0.35, sel == g and 0.95 or 0.45)
+      lg.setLineWidth(sel == g and 2 or 1)
+      lg.rectangle("line", r.x + 4.5, r.y + 0.5, r.w - 9, r.h - 1, 5)
+      lg.setLineWidth(1)
+    end
+    -- the group's number (its key) in a coloured badge
+    lg.setColor(col[1] * 0.35, col[2] * 0.35, col[3] * 0.35)
+    lg.rectangle("fill", r.x + 10, r.y + 9, 26, 32, 4)
+    lg.setColor(col[1], col[2], col[3])
+    lg.setFont(font(18))
+    lg.printf(tostring(g), r.x + 10, r.y + 13, 26, "center")
+    lg.setFont(font(13))
+    lg.setColor(1, 1, 1)
+    lg.print(TW.DOC[d].name, r.x + 44, r.y + 7)
+    lg.setFont(font(11))
+    lg.setColor(0.65, 0.72, 0.8)
+    local mix = {}
+    if s.land > 0 then mix[#mix + 1] = s.land .. " land" end
+    if s.air > 0 then mix[#mix + 1] = s.air .. " air" end
+    if s.sea > 0 then mix[#mix + 1] = s.sea .. " sea" end
+    local line = s.n == 0 and "no units yet" or table.concat(mix, " · ")
+    if s.errand > 0 then line = line .. "  ·  " .. s.errand .. " on a ping" end
+    lg.print(line, r.x + 44, r.y + 27)
+    -- the ring: how many have the order so far
+    local f = s.n > 0 and s.have / s.n or 0
+    local cx, cy = r.x + r.w - 27, r.y + r.h / 2
+    ring(lg, cx, cy, 17, f, col)
+    lg.setFont(font(10))
+    lg.setColor(1, 1, 1, 0.9)
+    local cnt = s.n > 0 and (s.have .. "/" .. s.n) or "-"
+    lg.printf(cnt, cx - 16, cy - 6, 32, "center")
+    if over then
+      tip = string.format("Group %d: %s.\n%d of %d units have the order%s.\n\nYour army hears orders over the radio: AI units don't all react at once - some are a few seconds late, some finish the fight in front of them first, and a few miss the first call. Units on a ping go back to this order when they're done.\n\nClick to send your next orders to this group (or press %d).",
+        g, TW.DOC[d].name, s.have, s.n, s.errand > 0 and string.format(", %d on a ping", s.errand) or "", g)
+    end
+  end
+  if hov then tip = "Who hears your orders: " .. TW.selLabel(sel) .. ".\nClick here for the whole army (or press `); 1-4 pick a group, 5 a quarter and 6 half (the side picks the groups best placed for the job)." end
+  if tip then
+    local tw = 300
+    lg.setFont(font(12))
+    local _, lines = font(12):getWrap(tip, tw - 20)
+    local th = #lines * font(12):getHeight() + 16
+    local tx, ty = rr.x + rr.w + 8, math.min(my, love.graphics.getHeight() - th - 210)
+    lg.setColor(0.04, 0.05, 0.07, 0.96)
+    lg.rectangle("fill", tx, ty, tw, th, 6)
+    lg.setColor(0.35, 0.42, 0.5)
+    lg.rectangle("line", tx, ty, tw, th, 6)
+    lg.setColor(0.9, 0.93, 0.97)
+    lg.printf(tip, tx + 10, ty + 8, tw - 20)
+  end
+end
+
 -- top right: every Commander's health and level - yours, your allies', the enemy's
 function TW.drawCommanders(game)
   local lg = love.graphics
@@ -1889,24 +2045,6 @@ function TW.drawHUD(game, L)
   lg.setColor(0.5, 0.56, 0.64)
   local help = "WASD move · mouse aim, left button fire · Q/E/R guns · Space dash · F flee home · right button look ahead · Alt ping · hold Tab: orders · 1-4 5 6 ` who hears · G guard me · H defend base · N nuke · Z/X upgrades · F1 help"
   lg.printf(help, x0, L.panelY + UI.PANEL_H - 18, W - x0 - 12, "center")
-  -- who hears your orders, and each group's standing order
-  local ai = aiOf(game, 1)
-  if ai and c.alive then
-    local parts = {}
-    local counts = {}
-    for _, u in ipairs(w.entities) do if u.alive and u.team == 1 and u.twinGroup then counts[u.twinGroup] = (counts[u.twinGroup] or 0) + 1 end end
-    for g = 1, TW.GROUPS do
-      local d = (ai.groupDoctrine and ai.groupDoctrine[g]) or "free"
-      parts[#parts + 1] = string.format("%d: %s (%d)", g, TW.DOC[d].name, counts[g] or 0)
-    end
-    local line = "Orders go to: " .. TW.selLabel(game.twinSel or "all") .. "      " .. table.concat(parts, "   ")
-    lg.setFont(font(12))
-    local lw = font(12):getWidth(line) + 20
-    lg.setColor(0.05, 0.07, 0.1, 0.8)
-    lg.rectangle("fill", L.mm.x, L.panelY - 28, lw, 22, 5)
-    lg.setColor(0.85, 0.9, 0.96)
-    lg.print(line, L.mm.x + 10, L.panelY - 25)
-  end
 end
 
 return TW
