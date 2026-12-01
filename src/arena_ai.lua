@@ -4,6 +4,7 @@
 local U = require("src.util")
 local Map = require("src.map")
 local ARENA = require("src.arena")
+local PING = require("src.arena_ping")
 
 local AI = {}
 AI.__index = AI
@@ -622,6 +623,9 @@ function AI:update(dt)
     end
   end
 
+  -- a ping or callout from the player: weighed, then done for a while (see arena_ping.lua)
+  if PING.think(self, c, hpf) then return end
+
   -- dive a weak enemy Commander that isn't sitting under its own tower
   if enemyC then
     local ehp = enemyC.hp / enemyC.maxhp
@@ -742,7 +746,8 @@ function AI:update(dt)
       behind = math.max(behind, (o.clevel or 0) - (c.clevel or 0))
     end
   end
-  if behind >= 3 then
+  -- (a "missing enemy" or "retreat" callout: play safe near our tower for a while)
+  if behind >= 3 or (self.cautionUntil or 0) > w.time then
     local safeF = self:ownTowerFront()
     if safeF then wantF = math.min(wantF, safeF + 0.02) end
   end
@@ -786,7 +791,8 @@ function AI:update(dt)
       local o = w.teams[t].commander
       if o and o.alive and w:hostile(t, self.team) and U.dist(o.x, o.y, s.x, s.y) < 700 then defenders = defenders + 1 end
     end
-    if soak >= 2 or (defenders == 0 and soak >= 1) or (defenders == 0 and hpf > 0.8 and (c.clevel or 0) >= 6) then
+    local pushing = (self.pushUntil or 0) > w.time and hpf > 0.6 -- (told to push this lane)
+    if soak >= 2 or (defenders == 0 and soak >= 1) or (pushing and soak >= 1) or (defenders == 0 and hpf > 0.8 and (c.clevel or 0) >= 6) then
       if not (c.orders[1] and c.orders[1].type == "attack" and c.orders[1].target == s) then
         w:issue(c, { type = "attack", target = s })
       end

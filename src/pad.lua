@@ -10,6 +10,7 @@
 --   D-pad       1-4 (groups / squads; with RB = save group, with LB = add)
 --   Start       menu (Esc)       X, Y, View, L3, R3   per mode (see the hint bar)
 --   Y (hold)    command wheel: tilt the left stick at an entry, let go of Y to use it
+--   Arena: D-pad up tap pings at the pointer; hold it for the callout wheel (either stick picks)
 local P = { active = false, hints = {}, vheld = {}, vmouse = {} }
 
 local DEAD = 0.18
@@ -20,6 +21,7 @@ local pad            -- the joystick in use
 local cx, cy         -- pointer position (float)
 local yDown, yT, wheel
 local wheelPick
+local dpUp           -- Arena: D-pad up held (tap: ping at the pointer; hold: the callout wheel)
 
 ---------------------------------------------------------------------------
 -- Virtual keys and buttons, seen by love.keyboard.isDown / love.mouse.isDown
@@ -173,6 +175,7 @@ function P.pressed(j, b)
     if sch.rb then return run(sch.rb, g) end
     P.vheld.lctrl = true; return
   end
+  if b == "dpup" and modeOf(g) == "arena" then dpUp = { t = 0 }; return end
   if DPAD[b] then return tap(DPAD[b]) end
   if b == "x" then return run(sch.x, g) end
   if b == "y" then yDown, yT, wheel, wheelPick = true, 0, false, nil; return end
@@ -187,6 +190,15 @@ function P.released(j, b)
   if b == "b" and P.vmouse[2] then return click(2, false) end
   if b == "leftshoulder" then P.vheld.lshift = nil end
   if b == "rightshoulder" then P.vheld.lctrl = nil end
+  if b == "dpup" and dpUp then
+    dpUp = nil
+    if g and g.pingWheel and g.pingWheel.pad then require("src.arena_ping").closeWheel(g, true)
+    elseif g and g.arena and not overlay(g) then
+      local x, y = cursor()
+      local wx, wy = g:screenToWorld(x, y)
+      require("src.arena_ping").send(g, "auto", wx, wy)
+    end
+  end
   if b == "y" and yDown then
     yDown = false
     local sch = SCHEMES[modeOf(g)]
@@ -206,7 +218,7 @@ end
 function P.removed(j)
   if j == pad then
     pad = nil
-    P.vheld, P.vmouse, wheel, yDown = {}, {}, false, false
+    P.vheld, P.vmouse, wheel, yDown, dpUp = {}, {}, false, false, nil
   end
 end
 
@@ -243,7 +255,18 @@ function P.update(dt)
     yT = yT + dt
     if not wheel and yT >= WHEEL_HOLD and g and not overlay(g) then wheel = true end
   end
-  if wheel then
+  if dpUp and g and not overlay(g) then
+    dpUp.t = dpUp.t + dt
+    if dpUp.t >= WHEEL_HOLD and not g.pingWheel then
+      local px, py = cursor()
+      local wx, wy = g:screenToWorld(px, py)
+      require("src.arena_ping").openWheel(g, true, wx, wy)
+    end
+  end
+  local pingWheel = g and g.pingWheel and g.pingWheel.pad
+  if pingWheel then
+    -- (the Arena's callout wheel reads the sticks itself: the pointer and camera stay put)
+  elseif wheel then
     -- the left stick picks a wheel entry instead of moving the pointer
     local items = SCHEMES[modeOf(g)].wheel
     if lm > 0.5 then
@@ -258,7 +281,7 @@ function P.update(dt)
     love.mouse.setPosition(math.floor(cx + 0.5), math.floor(cy + 0.5))
     if love.mousemoved then love.mousemoved(cx, cy, lx * sp * dt, ly * sp * dt, false) end
   end
-  if not g or overlay(g) or g.paused then return end
+  if not g or overlay(g) or g.paused or pingWheel then return end
   -- camera: right stick pans, triggers zoom around the pointer
   local rx, ry, rm = stick("rightx", "righty")
   if rm > 0 then
@@ -310,7 +333,7 @@ function P.hintList(g)
   local t = { { "A", "Select" }, { "B", "Order" }, { "X", sch.x.label }, { "Y", sch.y.label .. " / hold: wheel" } }
   t[#t + 1] = { "LB", sch.lb and sch.lb.label or "Shift" }
   t[#t + 1] = { "RB", sch.rb and sch.rb.label or "Ctrl" }
-  t[#t + 1] = { "D-pad", modeOf(g) == "coh" and "Squads 1-4" or "Groups 1-4" }
+  t[#t + 1] = { "D-pad", modeOf(g) == "coh" and "Squads 1-4" or (modeOf(g) == "arena" and "Up: ping / hold: callouts" or "Groups 1-4") }
   t[#t + 1] = { "View", sch.back.label }
   t[#t + 1] = { "L3", sch.l3.label }
   t[#t + 1] = { "R3", sch.r3.label }
