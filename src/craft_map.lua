@@ -36,8 +36,8 @@ end
 
 -- More creep camps: most maps were built with three (two small, one big in the middle), which
 -- left long quiet stretches between fights. "plenty" (the default) adds small and medium camps
--- on open ground along the routes and by the expansions, always in the same places on a given
--- map; "random" adds as many, placed differently every game; "classic" keeps the designed ones.
+-- on open ground along the routes and by the expansions, placed differently every game (the
+-- trees move every game anyway, so fixed spots never were); "classic" keeps the designed ones.
 -- Every extra camp has a twin on the other side (mirrored or rotated, like the map itself), so
 -- neither player gets more to hunt.
 CM.CAMP_TARGET = 11
@@ -50,10 +50,8 @@ function CM.addCamps(self, opts, template, sym)
     if sym == "mirror" then return w - 1 - x, y end
     return w - 1 - x, h - 1 - y
   end
-  -- fixed per map for "plenty"; this game's seed for "random"
-  local hseed = 0
-  for i = 1, #template do hseed = hseed * 31 + template:byte(i) end
-  local rng = love.math.newRandomGenerator(mode == "random" and ((self.seed or 1) + 977) or (hseed % 1000003 + 11))
+  -- this game's seed ("random" is the old name for the same thing)
+  local rng = love.math.newRandomGenerator((self.seed or 1) + 977)
   local function openAround(x, y, r)
     local open, tot = 0, 0
     for yy = y - r, y + r do for xx = x - r, x + r do

@@ -29,11 +29,11 @@ return function(D)
   end
 
   -- ================================================================== VANGUARD (order, steel, faith)
-  U.peasant = unit({ name = "Peasant", short = "P", worker = true, radius = 8, hp = 240, speed = 80, sight = 260,
+  U.peasant = unit({ name = "Peasant", short = "P", worker = true, radius = 8, hp = 300, speed = 80, sight = 260,
     buildPower = 10, buildRange = 100, melee = true,
-    weapon = { damage = 6, range = 55, reload = 1.2, speed = 900, targets = LAND },
+    weapon = { damage = 8, range = 55, reload = 1.2, speed = 900, targets = LAND },
     cost = { gold = 75, wood = 0, food = 1, work = 120 }, xp = 15,
-    desc = "Mines gold, chops wood and builds. Right-click a gold mine or a tree to gather." })
+    desc = "Mines gold, chops wood and builds. Right-click a gold mine or a tree to gather. To Arms (J) at a town hall calls the workers nearby to fight." })
   U.footman = unit({ name = "Footman", short = "F", radius = 10, hp = 620, speed = 74, sight = 280, melee = true, armor = 0.85,
     weapon = { damage = 14, range = 65, reload = 1.1, speed = 900, targets = LAND },
     cost = { gold = 135, wood = 0, food = 2, work = 160 }, xp = 30,
@@ -104,11 +104,11 @@ return function(D)
     desc = "Trains Gryphon Riders and researches Storm Hammers. Needs a Castle." })
 
   -- ================================================================== WARBAND (tribes, beasts, spirits)
-  U.peon = unit({ name = "Peon", short = "P", worker = true, radius = 8, hp = 260, speed = 80, sight = 260,
+  U.peon = unit({ name = "Peon", short = "P", worker = true, radius = 8, hp = 320, speed = 80, sight = 260,
     buildPower = 10, buildRange = 100, melee = true,
-    weapon = { damage = 7, range = 55, reload = 1.2, speed = 900, targets = LAND },
+    weapon = { damage = 9, range = 55, reload = 1.2, speed = 900, targets = LAND },
     cost = { gold = 75, wood = 0, food = 1, work = 120 }, xp = 15,
-    desc = "Mines gold, chops wood and builds. Right-click a gold mine or a tree to gather." })
+    desc = "Mines gold, chops wood and builds. Right-click a gold mine or a tree to gather. To Arms (J) at a town hall calls the workers nearby to fight." })
   U.grunt = unit({ name = "Grunt", short = "G", radius = 11, hp = 760, speed = 72, sight = 280, melee = true, armor = 0.9,
     weapon = { damage = 18, range = 65, reload = 1.2, speed = 900, targets = LAND },
     cost = { gold = 170, wood = 0, food = 3, work = 190 }, xp = 40,

@@ -26,6 +26,31 @@ end
 function CU.drawOver(world, cam, list)
   local T = world.T
   for _, e in ipairs(list) do
+    if e.militia and e.alive then
+      -- called To Arms: a red ring and a little raised blade over the worker
+      local tt = love.timer.getTime()
+      lg.setLineWidth(2)
+      lg.setColor(1, 0.3, 0.2, 0.75 + 0.2 * math.sin(tt * 6))
+      lg.circle("line", e.x, e.y, (e.def.radius or 8) + 4)
+      lg.setColor(0.9, 0.92, 1)
+      lg.line(e.x + 6, e.y - 16, e.x + 12, e.y - 26)
+      lg.setColor(0.6, 0.4, 0.2)
+      lg.line(e.x + 4, e.y - 14, e.x + 9, e.y - 17)
+      lg.setLineWidth(1)
+    end
+    if e.def.hall and e.armsOn and e.alive then
+      local tt = love.timer.getTime()
+      local C = require("src.craft")
+      lg.setColor(1, 0.3, 0.2, 0.12 + 0.06 * math.sin(tt * 3))
+      lg.setLineWidth(2)
+      lg.circle("line", e.x, e.y, C.ARMS_R)
+      lg.setLineWidth(1)
+      lg.setFont(font(13))
+      local s = 1 / math.max(cam.zoom, 0.7)
+      local txt = "TO ARMS"
+      lg.setColor(1, 0.4, 0.3)
+      lg.print(txt, e.x - font(13):getWidth(txt) * s / 2, e.y - e.def.h * T * 0.5 - 22 * s, 0, s, s)
+    end
     if e.key == "goldmine" and e.alive then
       local half = e.def.w * T * 0.5
       local f = math.max(0, e.gold / e.goldMax)
@@ -229,6 +254,7 @@ CU.ORDERS = {
   { "flee", "Flee", "F", "A selected hero flees to your hall (+50% speed) and heals there. Only heroes flee: units fight on, and lost ones are rebuilt." },
   { "army", "Army", "Ctrl+A", "Select every fighting unit (not workers)." },
   { "builder", "Worker", "Tab", "Jump to the next idle worker. Shift+Q trains one at your hall from anywhere." },
+  { "arms", "To Arms", "J", "To Arms: workers near the selected town hall (or the one nearest the middle of the screen) drop their jobs and fight, hitting 60% harder and taking 40% less damage. Workers far away at another hall's mine stay put - call them from that hall. Press again for Back to Work; they also go back on their own once the hall has been quiet for 12 s." },
   { "cmd", "Hero", "C", "Several heroes selected: switch which one Q W E R control (the selection stays). Otherwise: jump to your next hero. Shift+C always jumps." },
   { "follow", "Follow", "L", "Camera follows the selection." },
   { "help", "Help", "F1", "All controls and tips." },
@@ -241,8 +267,9 @@ function CU.orderButtons(game)
   local heroSel = hero and game.selected[hero]
   local mobile = #game:selectedMobile() > 0
   local n = #game:selectedList()
+  local armsHall = require("src.craft_game").armsHall(game)
   local enabled = { amove = mobile, stop = mobile, hold = n > 0, guard = mobile, patrol = mobile, flee = heroSel, army = true, builder = true,
-    cmd = true, follow = n > 0, help = true }
+    cmd = true, follow = n > 0, help = true, arms = armsHall ~= nil }
   local list, gap, total = {}, 4, 0
   for _, o in ipairs(CU.ORDERS) do total = total + (o[1]:match("^skill") and 96 or 60) + gap end
   total = total - gap
@@ -267,6 +294,10 @@ function CU.orderButtons(game)
       end
     else
       b.label, b.tip = o[2], o[4]
+      if o[1] == "arms" and armsHall and armsHall.armsOn then
+        b.label, b.armsOn = "To Work", true
+        b.tip = "Back to Work: the workers fighting by this hall go back to the jobs they left."
+      end
     end
     list[#list + 1] = b
     x = x + bw + gap
@@ -299,9 +330,10 @@ COMMANDER CRAFT - CONTROLS                         (a Warcraft-style mode)
 Goal: destroy every enemy building. Lose all of yours and you're out (no hall left = your base is revealed).
 
 Economy
-  Workers (Peasants / Peons): right-click a GOLD MINE to mine (one worker inside at a time, ~5 per mine),
+  Workers (Peasants / Peons): right-click a GOLD MINE to mine (one worker inside at a time, 5 per mine at most),
   right-click a TREE to chop wood. They carry it to your hall (wood also to a Lumber Mill / War Mill).
-  New workers start gathering by themselves. Tab = next idle worker, Shift+Q = train a worker from anywhere. Mines run dry: the middle mine is the big one,
+  New workers start gathering by themselves. Tab = next idle worker, Shift+Q = train a worker from anywhere.
+  J = To Arms: workers near the selected hall (or the one on screen) fight; J again sends them back to work. Mines run dry: the middle mine is the big one,
   guarded by creeps - kill them for gold and hero experience.
   Everything is paid in full when you order it (right-click a queued unit to cancel and get it back).
   FOOD: every unit uses food; Farms / Burrows and halls provide it (max 80).

@@ -132,6 +132,9 @@ function G.new(opts)
     if toWood > 0 then parts[#parts + 1] = toWood .. " to wood" end
     self:notice(string.format("Gold mine full (%d workers): %s", C.MINE_CAP, table.concat(parts, ", ")), 2.5)
   end
+  world.onArmsOver = function(team, n)
+    if team == 1 and n > 0 then self:notice(string.format("All clear: %d workers back to work", n), 2) end
+  end
   world.onCommanderEvent = function(e, text)
     if e.team == 1 then self:notice(text, 2)
     elseif world:isVisible(e) then self:notice(D.teamName[e.team] .. " Commander: " .. text, 2) end
@@ -934,6 +937,7 @@ function G:orderAction(action, shift)
   elseif action == "army" then self:selectAllArmy()
   elseif action == "half" then if shift then self:selectOtherHalf() else self:selectHalf() end
   elseif action == "builder" and self.craft then CG.idleWorker(self)
+  elseif action == "arms" and self.craft then CG.toArms(self)
   elseif action == "cmd" and self.craft then CG.cycleHero(self)
   elseif action == "cmd" and self.world.squads then self:keypressed("c")
   elseif action == "builder" then self:selectIdleBuilder()
@@ -2317,6 +2321,8 @@ function G:keypressed(key)
     self:orderAction("guard")
   elseif key == "u" and self.craft then
     self:orderAction("guard") -- (Craft: Q W E R are the hero's skills)
+  elseif key == "j" and self.craft then
+    self:orderAction("arms")
   elseif (key == "delete" or key == "backspace") and not shift then
     self:selfDestruct()
   elseif key == "p" then

@@ -375,8 +375,10 @@ function Menu:craftRects()
     r[#r + 1] = { x = x0 + col * 130, y = y + 184 + row * 38, w = 126, h = 34, label = "Random (1v1)", cfield = "map", value = 0, active = CS.map == 0, small = true }
   end
   -- creep camps: the designed ones plus more (fixed spots, or new ones every game), or just the designed ones
-  for i, o in ipairs({ { "Plenty", "plenty" }, { "Plenty, random spots", "random" }, { "Classic (few)", "classic" } }) do
-    r[#r + 1] = { x = x0 + (i - 1) * 174, y = y + 262, w = 170, h = 32, label = o[1], cfield = "camps", value = o[2],
+  -- (the old third choice, "random", is what Plenty does now: new spots every game)
+  if CS.camps == "random" then CS.camps = "plenty" end
+  for i, o in ipairs({ { "Plenty (new spots every game)", "plenty" }, { "Classic (few)", "classic" } }) do
+    r[#r + 1] = { x = x0 + (i - 1) * 262, y = y + 262, w = 258, h = 32, label = o[1], cfield = "camps", value = o[2],
       active = (CS.camps or "plenty") == o[2], rowLabel = i == 1 and "Creep camps" or nil, small = true, campHover = o[2] }
   end
   r[#r + 1] = { x = x0, y = y + 138, w = 32, h = 34, label = "-", kind = "clvdown", rowLabel = "Difficulty" }
@@ -418,7 +420,7 @@ function Menu:drawCraftInfo(x0, y, w, h, hoverRace, hoverHero)
     desc = "Difficulty " .. L .. " (" .. LEVEL_NAMES[L] .. "): " .. (L <= 2 and "few workers, forgets chores, attacks with whatever it has." or
       L <= 4 and "a so-so economy, techs late, pokes at you early." or
       L <= 6 and "a full economy, creeps with its hero, attacks when it's ahead, focuses hurt heroes." or
-      "tight macro, early tech and expansion, picks its fights" .. (L >= 8 and string.format("; also mines %d%% faster.", (L - 7) * 10) or "."))
+      "tight macro, early tech and expansion, picks its fights.") .. (L >= 4 and string.format(" Mines %d%% faster than you.", ({ 0, 0, 0, 5, 10, 15, 20, 30, 40, 50 })[L]) or "")
   else
     desc = "Destroy every enemy building. Hover a race or hero to read about it."
   end
@@ -429,7 +431,7 @@ function Menu:drawCraftInfo(x0, y, w, h, hoverRace, hoverHero)
     local mi = self.hoverMap or CS.map
     local size = math.min(210, w - (x0 + 905) - 16)
     if size >= 120 and mi and mi > 0 then
-      MT.draw(MT.craft(CMAPS[mi][1], CS.camps or "plenty"), x0 + 905, y - 8, size, CMAPS[mi][2])
+      MT.draw(MT.craft(CMAPS[mi][1], CS.camps or "plenty", self.campSeed or 1), x0 + 905, y - 8, size, CMAPS[mi][2])
     end
   end
   -- right column: the race you picked
@@ -1225,6 +1227,8 @@ function Menu:mousepressed(x, y, b)
       if r.tab then self.mode = r.tab
       elseif r.cfield then
         self.craft[r.cfield] = r.value
+        -- (Plenty again, or another map: the preview shows a fresh example layout)
+        if r.cfield == "camps" or r.cfield == "map" then self.campSeed = (self.campSeed or 1) + 1 end
         if r.cfield == "race" then self.craft.hero = 0 end
       elseif r.kind == "clvdown" then self.craft.level = math.max(1, self.craft.level - 1)
       elseif r.kind == "clvup" then self.craft.level = math.min(10, self.craft.level + 1)

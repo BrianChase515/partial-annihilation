@@ -289,6 +289,39 @@ function CG.trainWorker(game)
   return true
 end
 
+-- To Arms (J): the selected hall - or, with none selected, the hall nearest the middle of the
+-- screen - calls its nearby workers to fight; again (or Back to Work) sends them back to work
+function CG.armsHall(game)
+  local w = game.world
+  for _, e in ipairs(game:selectedList()) do
+    if e.alive and e.team == 1 and e.def.hall and e.built >= 1 then return e end
+  end
+  local sw, sh = love.graphics.getDimensions()
+  local cx, cy = game:screenToWorld(sw / 2, sh / 2)
+  local best, bd
+  for _, e in ipairs(w.entities) do
+    if e.alive and e.team == 1 and e.def.hall and e.built >= 1 then
+      local d = U.dist(e.x, e.y, cx, cy)
+      if not bd or d < bd then best, bd = e, d end
+    end
+  end
+  return best
+end
+
+function CG.toArms(game)
+  local w = game.world
+  local hall = CG.armsHall(game)
+  if not hall then game:notice("No town hall to call from", 1.2); return end
+  if hall.armsOn then
+    local n = C.backToWork(w, hall)
+    game:notice(string.format("Back to work (%d workers)", n), 1.5)
+  else
+    local n = C.toArms(w, hall)
+    if n == 0 and not hall.armsOn then game:notice("No workers near that hall", 1.2); return end
+    game:notice(string.format("To Arms! %d workers fight by the %s (J again: back to work)", n, hall.def.name), 2.5)
+  end
+end
+
 -- Tab / the Builder button: the next idle worker
 function CG.idleWorker(game)
   local list = {}

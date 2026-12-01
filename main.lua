@@ -1,4 +1,40 @@
 -- Partial Annihilation: a small land/sea/air RTS.
+
+-- Standalone builds (Windows .exe, Linux AppImage / Steam Deck) update by downloading the new
+-- game into their save folder (src/online.lua), into whichever of two slots isn't in use (Windows
+-- keeps the running one locked). If a slot is newer than the built-in game, run the newest: mount
+-- it ahead of the built-in files and hand over to its own main.lua. Older slots are deleted (say,
+-- after a newer build was installed by hand).
+if not PA_UPDATE_BOOT and love.filesystem.isFused() and love.system.getOS() ~= "Web" then
+  PA_UPDATE_BOOT = true
+  local function ver()
+    local s = love.filesystem.read("src/defs.lua")
+    local v = s and s:match('D%.VERSION = "([^"]+)"')
+    local n = 0
+    if v then for part in v:gmatch("%d+") do n = n * 1000 + tonumber(part) end end
+    return n, v
+  end
+  local mine = ver()
+  local best, bestN, bestV = nil, mine, nil
+  local slots = { "game-update.love", "game-update-b.love" }
+  for _, f in ipairs(slots) do
+    if love.filesystem.getInfo(f, "file") and love.filesystem.mount(f, "/", false) then
+      local n, v = ver()
+      love.filesystem.unmount(f)
+      if n > bestN then best, bestN, bestV = f, n, v end
+    end
+  end
+  for _, f in ipairs(slots) do
+    if f ~= best and love.filesystem.getInfo(f, "file") then love.filesystem.remove(f) end
+  end
+  if best and love.filesystem.mount(best, "/", false) then
+    PA_RUNNING_UPDATE, PA_UPDATE_SLOT = bestV, best
+    local chunk = love.filesystem.load("main.lua")
+    if chunk then return chunk() end
+    love.filesystem.unmount(best)
+  end
+end
+
 local Menu = require("src.menu")
 local Game = require("src.game")
 

@@ -21,7 +21,7 @@ Partial Annihilation is a free, open-source RTS for Windows, Mac, Linux, the Ste
 | **Mac** | [PartialAnnihilation.love](dist/PartialAnnihilation.love) | Install [LÖVE 11.5](https://love2d.org) into Applications, then open the `.love` file with it. [Details](GUIDE.md#playing-on-a-mac) |
 | **Linux / Steam Deck** | [PartialAnnihilation-x86_64.AppImage](dist/PartialAnnihilation-x86_64.AppImage) | Make it executable (`chmod +x`) and run it. On the Deck, add it to Steam as a non-Steam game. |
 
-The desktop versions update themselves from the title screen. A gamepad works in every desktop version, including the Steam Deck's own controls.
+Every desktop version updates itself from the title screen, including the Windows and Linux builds (on the Steam Deck that works from Game Mode: no re-downloading). A gamepad works in every desktop version, including the Steam Deck's own controls.
 
 ## Game modes
 

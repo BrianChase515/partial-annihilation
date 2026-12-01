@@ -27,20 +27,27 @@ local function terrainImage(map)
   return img
 end
 
--- a Craft map: its template (and camp setting: "random" camps show this one seed's spots)
-function MT.craft(template, camps)
-  local key = "craft:" .. template .. ":" .. (camps or "plenty")
+-- a Craft map: its template and camp setting. Plenty's extra camps (and the trees) change every
+-- game, so the picture is one example; the menu passes a new seed each click to show another
+local craftKeys = {}
+function MT.craft(template, camps, seed)
+  seed = seed or 1
+  local key = "craft:" .. template .. ":" .. (camps or "plenty") .. ":" .. seed
+  if cache[key] then return cache[key] end
+  -- (keep only the last few examples)
+  craftKeys[#craftKeys + 1] = key
+  if #craftKeys > 12 then cache[table.remove(craftKeys, 1)] = nil end
   if cache[key] then return cache[key] end
   local CM = require("src.craft_map")
   local players = nil
   for _, t in ipairs(CM.TEMPLATES) do if t[1] == template and t.players == 4 then players = { {}, {}, {}, {} } end end
-  local map = CM.generate({ template = template, seed = 1, camps = camps, players = players })
+  local map = CM.generate({ template = template, seed = seed, camps = camps, players = players })
   local marks = {}
   for _, m in ipairs(map.mines or {}) do marks[#marks + 1] = { x = m.x + 1, y = m.y + 1, kind = (m.gold or 0) > 9000 and "richmine" or "mine" } end
   for i, hl in ipairs(map.halls or {}) do marks[#marks + 1] = { x = hl.x + 2, y = hl.y + 2, kind = "base", side = ((i - 1) % 2) + 1 } end
   for _, cp in ipairs(map.camps or {}) do marks[#marks + 1] = { x = cp.x, y = cp.y, kind = "camp" .. (cp.kind or "small") } end
   local t = { img = terrainImage(map), w = map.w, h = map.h, marks = marks,
-    note = camps == "random" and "extra camps move every game" or nil }
+    note = camps ~= "classic" and "example: extra camps move every game" or nil }
   cache[key] = t
   return t
 end

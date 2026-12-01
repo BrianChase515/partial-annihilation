@@ -1767,6 +1767,7 @@ function UI.drawOrders(game)
     end
     if b.action == "follow" and game.follow then active = true end
     if b.action == "help" and game.showHelp then active = true end
+    if b.armsOn then active = true end
     if b.action == "hold" and game.holdingFire then active = true end
     if b.action == "hold" and (game.world.rtsTune or game.world.squads) then
       local any = false

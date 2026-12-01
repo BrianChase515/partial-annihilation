@@ -799,7 +799,7 @@ function A.updateCraft(game, dt)
   if A.v.farm then A.craftFarm(game, w, team) end
   local order = A.jobOrder()
   for _, u in ipairs(w.entities) do
-    if u.alive and u.team == team and u.def.worker and u.built >= 1 and #u.orders == 0 then
+    if u.alive and u.team == team and u.def.worker and u.built >= 1 and #u.orders == 0 and not u.militia then
       for _, job in ipairs(order) do
         if A.v[job] and A.craftJob[job] and A.craftJob[job](game, w, team, u) then break end
       end

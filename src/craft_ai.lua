@@ -23,6 +23,7 @@ local ARCH = {
 local AI = {}
 AI.__index = AI
 local DBG = os.getenv("PA_CRAFTDBG")
+local NOARMS = os.getenv("PA_NOARMS") -- test harness: the AI never calls To Arms
 
 -- hero brains reuse the Arena AI's skill logic, pointed at Craft buildings
 local HeroBrain = setmetatable({}, { __index = ArenaAI })
@@ -57,19 +58,20 @@ local COMP = {
 function AI.params(L)
   return {
     think = math.max(0.3, 1.6 - 0.13 * L),
-    act = math.min(1, 0.35 + 0.08 * L),
-    workers = ({ -5, -4, -2, 0, 3, 4, 5, 5, 6, 6 })[L], -- (level 5: about what a casual player keeps - 13-14 on one mine, ~20 on two)
+    act = math.min(1, 0.45 + 0.09 * L), -- (level 5 does nine chores in ten; from 7 it never forgets)
+    workers = ({ -5, -4, -2, 0, 1, 2, 2, 3, 3, 3 })[L], -- spare workers over five a mine plus the wood crew (they're the next mine's)
     tier2At = 420 - 24 * L, tier3At = 900 - 45 * L,
-    expandAt = 420 - 24 * L,
+    expandAt = ({ 900, 720, 480, 330, 240, 220, 200, 185, 170, 160 })[L], -- (level 5: a second mine by about 4:00)
     attackFood = L <= 3 and (10 + 2 * L) or (20 + L),
-    smart = L >= 4, attackRatio = 1.7 - 0.05 * L,
+    smart = L >= 4, attackRatio = math.max(1.05, 1.55 - 0.06 * L), -- (level 5 goes in a quarter stronger)
     towers = L >= 6 and 2 or (L >= 4 and 1 or 0),
     research = 0.1 + 0.08 * L,
     creep = L >= 3, creepRatio = 1.4 - 0.06 * L,
     focusHero = L >= 5, skillChance = 0.25 + 0.07 * L,
     heroRetreat = 0.2 + 0.02 * L,
     regroupRatio = 1.05 + 0.05 * L,
-    goldMul = L >= 8 and (1 + 0.1 * (L - 7)) or nil,
+    -- (like Annihilation's computer, which out-earns you from level 3: here from level 4)
+    goldMul = ({ nil, nil, nil, 1.05, 1.1, 1.15, 1.2, 1.3, 1.4, 1.5 })[L],
   }
 end
 
@@ -207,7 +209,7 @@ end
 function AI:pickBuilder(x, y)
   local best, bs
   for _, e in ipairs(self.world.entities) do
-    if e.alive and e.team == self.team and e.def.worker and not e.inMine then
+    if e.alive and e.team == self.team and e.def.worker and not e.inMine and not e.militia then
       local o = e.orders[1]
       local busy = o and o.type == "build"
       if not busy then
@@ -319,7 +321,8 @@ function AI:economy(tm)
   else
     -- wood piling up means gold is short, not that we have too many workers: shift a couple
     -- over, but never shrink the workforce (that was how a raided AI ended up on 8 workers)
-    if tm.wood > 1500 then woodWant = math.max(3, woodWant - 2) elseif tm.wood > 900 then woodWant = math.max(3, woodWant - 1) end
+    -- (and units are mostly gold: a big wood bank is workers that should be on a second mine)
+    if tm.wood > 1000 then woodWant = math.max(2, woodWant - 3) elseif tm.wood > 600 then woodWant = math.max(3, woodWant - 2) end
   end
   local goal = math.max(4, 5 * #myMines + woodWant + 1 + self.P.workers)
   self.workerGoal, self.workerCount = goal, #workers
@@ -345,7 +348,7 @@ function AI:economy(tm)
     for _, m in ipairs(myMines) do if (onGold[m] or 0) < 5 then return m end end
   end
   for _, e in ipairs(workers) do
-    if #e.orders == 0 and not e.inMine and self.rng:random() < self.P.act then
+    if #e.orders == 0 and not e.inMine and not e.militia and self.rng:random() < self.P.act then
       local target = needy()
       if target and onWood >= math.min(2, woodWant) then
         w:issue(e, { type = "harvest", kind = "gold", target = target })
@@ -432,7 +435,7 @@ function AI:buildings(tm)
   local mainLow = not main or U.dist(main.x, main.y, hx, hy) > 700 or main.gold < 2500
   self.savingHall = nil
   -- (gold-starved with wood piling up later on: a third mine is where the army comes from)
-  local woodRich = not self.P.legacy and halls < 3 and tm.wood > 1500 and t > 600
+  local woodRich = not self.P.legacy and halls < 3 and tm.wood > 900 and t > 300
   if exp and halls < 3 and (mainLow or (halls < 2 and t > self.P.expandAt) or woodRich) and not self:pendingBuildAny(r.hall) then
     local sx, sy = self:hallSpotNear(exp)
     if sx and self:build(r.hall, sx, sy, 0, 5) then
@@ -591,7 +594,12 @@ function AI:production(tm)
   local saving = false
   -- (rebuilding the workforce comes first: the hall can't train workers while it upgrades)
   local short = not self.P.legacy and (self.workerCount or 99) < (self.workerGoal or 0) - 2
-  if short then
+  -- (army wiped out: every coin goes into troops until there's an army again - no tech, no
+  -- research. Saving for a tier while the enemy walks in is how one lost fight became a lost game)
+  local rebuilding = not self.P.legacy and t > 240 and self:armyFood() < math.max(6, self.attackFood * 0.3)
+  if rebuilding and not self.wasRebuilding then Tel.note(w, "army", self.team, "army wiped out: all gold into troops") end
+  self.wasRebuilding = rebuilding
+  if short or rebuilding then
     -- nothing
   elseif hall and tm.tier == 1 and t > self.tier2At and self:count(r.barracks) > 0 and #hall.queue == 0 then
     if not self:queue(hall, r.tiers[1]) then saving = true end
@@ -617,7 +625,7 @@ function AI:production(tm)
   if (saving or self.savingHall) and tm.gold < 500 then return end
   -- research at the forge and the unit buildings, when there's spare
   local spareGold = tm.gold - (tm.tier < 3 and 250 or 100)
-  if spareGold > 0 and t > 200 then
+  if spareGold > 0 and t > 200 and not rebuilding then
     for _, f in ipairs(self:mine(function(e) return e.def.factory and e.built >= 1 and #e.queue == 0 and not e.def.hall and not e.def.altar end)) do
       for _, k in ipairs(f.def.builds) do
         local d = D.units[k]
@@ -788,7 +796,35 @@ function AI:army(tm)
         end
       end)
       local hall = self:hall()
-      if hall and raid > guard * 1.2 then
+      -- To Arms: a raid at a hall that the army can't stop alone but the army and the workers
+      -- around that hall together can - call them up (from level 3; they go back on their own)
+      local near, nd
+      for _, b in ipairs(w.entities) do
+        if b.alive and b.team == self.team and b.def.hall and b.built >= 1 then
+          local d = U.dist(b.x, b.y, tx, ty)
+          if not nd or d < nd then near, nd = b, d end
+        end
+      end
+      if near and nd < C.ARMS_R and raid > guard * 1.2 and self.level >= 3 and not near.armsOn then
+        local ws, wn = 0, 0
+        for _, e in ipairs(w.entities) do
+          if e.alive and e.team == self.team and e.def.worker and U.dist(e.x, e.y, near.x, near.y) <= C.ARMS_R then
+            wn = wn + 1
+            ws = ws + e.hp * (e.def.weapon.damage * C.ARMS_DMG / e.def.weapon.reload) / C.ARMS_ARMOR
+          end
+        end
+        -- (or the last ditch: the hall itself is under attack and the army is gone - whatever
+        -- it costs, a base that falls loses the game anyway)
+        local winnable = wn >= 4 and guard + ws * (0.6 + 0.05 * self.level) > raid
+        local lastDitch = wn >= 1 and nd < 650 and self:armyFood() < 8
+        if (winnable or lastDitch) and not NOARMS then
+          local n = C.toArms(w, near)
+          Tel.note(w, "defend", self.team, string.format("To Arms! %d workers fight %s", n, winnable and "a raid at the hall" or "for the hall - last ditch"))
+        end
+      end
+      if near and near.armsOn then
+        -- (the militia handle themselves; nobody flees)
+      elseif hall and raid > guard * 1.2 then
         local dx, dy = U.norm(hall.x - tx, hall.y - ty)
         for _, e in ipairs(w.entities) do
           if e.alive and e.team == self.team and e.def.worker and not e.inMine and U.dist(e.x, e.y, tx, ty) < 420 then
@@ -1108,14 +1144,20 @@ function AI:creepTarget(fighters, food)
       -- (a hero's skills and healing make him worth more than his health alone)
       for _, u in ipairs(fighters) do myHp = myHp + u.hp * ((u.key == "commander" and not self.P.legacy) and 1.8 or 1) end
       local bigCamp = alive >= 4
-      if myHp > hp * self.P.creepRatio and (self.P.legacy or troops >= (bigCamp and 6 or 3) or t0Early(w)) then
+      -- (a hero of level 3+ carries a small army: waiting for six food of troops before a big camp
+      -- left it level 2 for nine minutes while the player hunted every camp on the map)
+      local hl0 = h.clevel or 0
+      local need = (self.P.legacy or hl0 < 3) and (bigCamp and 6 or 3) or (bigCamp and 4 or 2)
+      if myHp > hp * self.P.creepRatio and (self.P.legacy or troops >= need or t0Early(w)) then
         local d = U.dist(h.x, h.y, cp.x, cp.y)
         -- the camp in the way of our next expansion counts as much nearer
         if cp == guard then d = d * 0.35 end
         -- the enemy's side of the map is off limits for creeping
         local enemyHall
         for _, e in ipairs(w.entities) do
-          if e.alive and e.def.hall and w:hostile(e.team, self.team) and U.dist(e.x, e.y, cp.x, cp.y) < (self.P.legacy and 1700 or 1100) then enemyHall = true end
+          -- (camps by an enemy hall are off limits - but only near it: a player who expands
+          -- early used to put half the map's camps out of bounds)
+          if e.alive and e.def.hall and w:hostile(e.team, self.team) and U.dist(e.x, e.y, cp.x, cp.y) < (self.P.legacy and 1700 or 750) then enemyHall = true end
         end
         if not enemyHall and (not bd or d < bd) then best, bd = cp, d end
       end

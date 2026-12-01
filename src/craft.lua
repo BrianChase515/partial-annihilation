@@ -556,6 +556,133 @@ function C.enforceMineCap(w)
   end
 end
 
+---------------------------------------------------------------------------
+-- To Arms: a hall calls the workers around it to fight (a last-ditch defense). They drop their
+-- jobs, hit harder and shrug off more damage, and fight anything hostile near that hall; Back to
+-- Work (or a quiet spell) sends each one back to the job it left. Only workers near the hall
+-- answer: a far-off mine's crew isn't dragged across the map - its own hall can call them.
+C.ARMS_R = 900        -- workers this close to the hall answer the call
+C.ARMS_LEASH = 1200   -- militia don't chase past this far from their hall
+C.ARMS_QUIET = 12     -- seconds with no enemy near the hall before they go back on their own
+C.ARMS_DMG, C.ARMS_ARMOR = 1.6, 0.6
+
+local function enemyNearHall(w, hall, r)
+  local best, bd
+  w:query(hall.x, hall.y, r, function(o)
+    if o.alive and not o.dormant and not o.neutral and o.team and o.team > 0 and w:hostile(o.team, hall.team) and not o.def.building then
+      local d = U.dist(hall.x, hall.y, o.x, o.y)
+      if d <= r and (not bd or d < bd) then best, bd = o, d end
+    end
+  end)
+  return best
+end
+
+local function arm(w, e, hall)
+  local o = e.orders[1]
+  e.militia = { hall = hall, job = o and o.type == "harvest" and { type = "harvest", kind = o.kind, target = o.target, tree = o.tree } or nil }
+  e.mods = e.mods or {}
+  e.mods.craftDmg = (e.mods.craftDmg or 1) * C.ARMS_DMG
+  e.mods.armor = (e.mods.armor or 1) * C.ARMS_ARMOR
+  e.orders, e.path = {}, nil
+end
+
+local function disarm(w, e)
+  local m = e.militia
+  if not m then return end
+  e.militia = nil
+  if e.mods then
+    e.mods.craftDmg = (e.mods.craftDmg or C.ARMS_DMG) / C.ARMS_DMG
+    e.mods.armor = (e.mods.armor or C.ARMS_ARMOR) / C.ARMS_ARMOR
+  end
+  local j = m.job
+  if j and j.kind == "gold" and j.target and j.target.alive and j.target.gold > 0 and C.minersOn(w, e.team, j.target) < C.MINE_CAP then
+    w:issue(e, { type = "harvest", kind = "gold", target = j.target })
+  elseif j and j.kind == "wood" then
+    local tx, ty = w.map:tileAt(e.x, e.y)
+    local tr = (j.tree and w.map.terrain[j.tree.y * w.map.w + j.tree.x] == 4 and j.tree) or C.nearestTree(w, tx, ty, 20)
+    if tr then w:issue(e, { type = "harvest", kind = "wood", tree = tr }) else C.autoGather(w, e) end
+  else
+    C.autoGather(w, e)
+  end
+end
+
+-- returns how many answered the call
+function C.toArms(w, hall)
+  if not (hall and hall.alive and hall.def.hall) then return 0 end
+  local n = 0
+  for _, e in ipairs(w.entities) do
+    if e.alive and e.team == hall.team and e.def.worker and (e.built or 1) >= 1 and not e.militia
+      and U.dist(e.x, e.y, hall.x, hall.y) <= C.ARMS_R then
+      if e.inMine then e.armsCall = hall -- (comes out and joins in)
+      else arm(w, e, hall); n = n + 1 end
+    end
+  end
+  hall.armsOn, hall.armsQuiet = true, 0
+  return n
+end
+
+function C.backToWork(w, hall)
+  local n = 0
+  for _, e in ipairs(w.entities) do
+    if e.alive and e.militia and e.militia.hall == hall then disarm(w, e); n = n + 1 end
+    if e.armsCall == hall then e.armsCall = nil end
+  end
+  hall.armsOn, hall.armsQuiet = nil, nil
+  return n
+end
+
+-- twice a second: militia fight near their hall, never idle, never wander off; the call ends
+-- once it has been quiet for a while (or the hall falls)
+function C.updateMilitia(w, dt)
+  local halls = {}
+  for _, e in ipairs(w.entities) do
+    if e.armsCall and not e.inMine then
+      local h = e.armsCall
+      e.armsCall = nil
+      if e.alive and h.alive and h.armsOn and not e.militia then arm(w, e, h) end
+    end
+    local m = e.militia
+    if m then
+      if not e.alive then e.militia = nil
+      elseif not (m.hall.alive and m.hall.armsOn) then disarm(w, e)
+      else halls[m.hall] = true end
+    end
+  end
+  for _, e in ipairs(w.entities) do
+    if e.def and e.def.hall and e.armsOn then
+      if not e.alive then e.armsOn = nil
+      elseif not halls[e] then e.armsOn, e.armsQuiet = nil, nil -- (everyone fell or was sent away)
+      end
+    end
+  end
+  for hall in pairs(halls) do
+    local foe = enemyNearHall(w, hall, C.ARMS_LEASH)
+    if foe then hall.armsQuiet = 0 else hall.armsQuiet = (hall.armsQuiet or 0) + dt end
+    if hall.armsQuiet >= C.ARMS_QUIET then
+      local n = C.backToWork(w, hall)
+      if w.onArmsOver then w.onArmsOver(hall.team, n) end
+    else
+      for _, e in ipairs(w.entities) do
+        local m = e.militia
+        if m and m.hall == hall and e.alive then
+          local o = e.orders[1]
+          local far = U.dist(e.x, e.y, hall.x, hall.y) > C.ARMS_LEASH
+          if far or not o then
+            if foe and not far then
+              w:issue(e, { type = "amove", x = foe.x, y = foe.y })
+            elseif not (o and o.type == "move") then
+              local a = (e.id or 0) * 2.4
+              w:issue(e, { type = "move", x = hall.x + math.cos(a) * 150, y = hall.y + math.sin(a) * 150 })
+            end
+          elseif foe and o.type == "move" then
+            w:issue(e, { type = "amove", x = foe.x, y = foe.y })
+          end
+        end
+      end
+    end
+  end
+end
+
 function C.nearestDropoff(w, team, x, y, kind)
   local best, bd
   for _, e in ipairs(w.entities) do
@@ -768,6 +895,8 @@ function C.update(w, dt)
   local t = w.time
   st.capT = (st.capT or 0) - dt
   if st.capT <= 0 then st.capT = 0.5; C.enforceMineCap(w) end
+  st.armsT = (st.armsT or 0) - dt
+  if st.armsT <= 0 then st.armsT = 0.5; C.updateMilitia(w, 0.5) end
   -- workers inside a mine come out with gold
   for _, e in ipairs(w.entities) do
     if e.alive and e.inMineUntil and t >= e.inMineUntil then

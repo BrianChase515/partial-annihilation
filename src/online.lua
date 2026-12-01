@@ -83,16 +83,13 @@ end
 -- replace the .love we were launched from with the newest build
 O.DOWNLOAD_PAGE = "https://github.com/" .. O.REPO .. "#download"
 
+-- Standalone builds (Windows .exe, Linux AppImage - the Steam Deck) can't overwrite themselves,
+-- so they download the new game into their save folder as this file, and main.lua runs it in
+-- place of the built-in copy from the next start (no browser, works from Steam's Game Mode)
+-- (two slots, used in turn: the one running is locked on Windows)
+function O.updateFile() return PA_UPDATE_SLOT == "game-update.love" and "game-update-b.love" or "game-update.love" end
+
 function O.update()
-  local dst = lovePath()
-  if not dst then
-    -- standalone builds (Windows .exe, Linux AppImage) can't replace themselves while
-    -- running: send the player to the download page instead
-    love.system.openURL(O.DOWNLOAD_PAGE)
-    O.state = "noupdate"
-    O.msg = "Opened the download page in your browser - grab the new build there."
-    return
-  end
   O.state = "downloading"
   -- download into LOVE's own save folder (no permission prompts); the game itself copies it into
   -- place afterwards
@@ -106,7 +103,17 @@ local function finishDownload(out)
   local head = f and f:read(2)
   local size = f and f:seek("end") or 0
   if f then f:close() end
-  if out:match("OK") and head == "PK" and size > 100000 then
+  if not dst and out:match("OK") and head == "PK" and size > 100000 then
+    -- standalone build: the download stays in the save folder, under the name main.lua looks for
+    local final = love.filesystem.getSaveDirectory() .. "/" .. O.updateFile()
+    os.remove(final)
+    if os.rename(O.tmp, final) then
+      O.state = "updated"
+      O.msg = "Updated to v" .. (O.latest or "?") .. ". Restart to play it."
+      return
+    end
+  end
+  if dst and out:match("OK") and head == "PK" and size > 100000 then
     -- copy it next to the game in-process (the save folder may be on another disk than the game)
     local src = io.open(O.tmp, "rb")
     local data = src and src:read("*a")

@@ -140,6 +140,7 @@ Switch the title screen to **COMMANDER CRAFT** for a classic fantasy-RTS ruleset
   - Each race has its own workers, farms, barracks, altar, smithy, tower and tech buildings, and its own hero classes taken from the Arena: Warden, Ranger, Elementalist, Ascetic and Infiltrator for the Vanguard; Juggernaut, Shifter, Hexer, Spiritcaller and Reclaimer for the Warband.
 - **Gold and wood.** Workers mine gold and chop trees, carrying it home to a hall or mill. Mines run dry.
 - **Five workers per mine.** One worker goes inside a mine at a time, so five keep it busy and a sixth would only stand in line. The cap is enforced: five pips under each mine show how many of your workers are on it (green and FULL at five), hovering or selecting a mine says "Your workers: n / 5", and extras you send to a full mine move on to the nearest mine with room, or to wood, with a notice saying where they went. Auto's idle workers only go to mines with room.
+- **To Arms (J).** Your town hall calls the workers around it (within about two screens of it) to fight: they drop their jobs, hit 60% harder and take 40% less damage, and fight anything that comes near that hall, marked with a red ring. Press J again (the button reads **To Work**) to send them back, or they go back on their own once the hall has been quiet for 12 seconds, each to the job it left. Select a hall to call from it; with none selected, J uses the hall nearest the middle of the screen. Workers off at a far mine stay put, so call them from their own hall. Workers are sturdier than they used to be (Peasant 300 health, Peon 320), and the computer calls To Arms too, from level 3: when its army and workers together can beat a raid, and as a last ditch whenever a hall is under attack and its army is gone.
 - **Food and upkeep.** Every unit costs food (farms and halls provide it, up to 80). Above 40 food your gold income drops 30%, above 60 it drops 60%.
 - **Three tiers.** Town Hall → Keep → Castle (Great Hall → Stronghold → Fortress) unlock units, buildings, research and your 2nd and 3rd hero.
 - **No free upgrades.** Units never level up. Every improvement is bought: weapons and armor (three levels) at the Blacksmith / War Mill, and each production building researches upgrades for its own units (Defend, Long Rifles, Berserker Strength, Ensnare, Pulverize and more).
@@ -155,10 +156,13 @@ Switch the title screen to **COMMANDER CRAFT** for a classic fantasy-RTS ruleset
 - **Auto-cast hero skills** (Auto panel, on by default). Every hero Q W E R isn't controlling right now uses its skills on its own, with the computer's judgement at this match's difficulty; its row in the hero bar says **AUTO**. Select a hero to take its skills back. Commander of Heroes has the same rule for squads. Spiritcaller stance buttons show the animal (Jaguar, Gorilla...) and the stance you're in is outlined in gold.
 - **Only heroes flee (F).** Units don't level up and there's nowhere for them to heal, so they fight on and lost ones are rebuilt; only healers keep them going.
 - **How the computer plays at level 5:**
-  - **Workers like a player's:** about 13 by 3:00 and 20 on two mines by 10:00. Wood piling up doesn't shrink the workforce, and a raided economy rebuilds its workers before teching up.
-  - **It expands for real:** around 5-6 minutes it clears the camp guarding its next gold mine on purpose and builds a hall there.
+  - **Workers like a player's:** about 13 by 3:00 and 20 on two mines soon after. Wood piling up doesn't shrink the workforce: it moves workers to gold and takes another mine. A raided economy rebuilds its workers before teching up.
+  - **It expands for real:** around 4 minutes it clears the camp guarding its next gold mine on purpose and builds a hall there.
+  - **It rebuilds after a lost fight:** with its army wiped out, every coin goes into troops (no tech, no research) until it has an army again.
+  - **It out-earns you a little,** like Annihilation's computer: from level 4 it mines faster (5% at level 4, 10% at 5, up to 50% at 10; the menu says so).
+  - **It hunts like you do:** a hero of level 3 or more goes creeping with a small escort, and only camps close by your halls are off limits, so a player who clears their own side early doesn't leave it with nothing to hunt.
   - **Its hero respects yours:** it won't take on a hero two or more levels above it without an army, and it gets out sooner against a stronger one.
-  - **Workers run from raids** the army can't stop in time, and come back after.
+  - **Workers fight or run:** against a raid its army can't stop in time it calls To Arms if the workers can win it, and otherwise pulls them back behind the hall.
   - **It creeps with a real army,** not the hero and a grunt.
   - **No feeding waves:** it won't send a wave into an army much bigger than its own (it usually holds and grows instead, the better players more reliably), and a raiding party goes for workers, not your main army. Wood piling up later on sends it to a third mine.
   - **A new posture, dig in:** with its army beaten and yours still standing, it may build up to four towers at home and keep its army behind them until it's the stronger side again. Like the other postures (creep, mass up, strike, raid), it picks the best option only some of the time.
@@ -171,13 +175,12 @@ Switch the title screen to **COMMANDER CRAFT** for a classic fantasy-RTS ruleset
 - **Only workers build.** Heroes can't help construct or repair buildings; right-clicking your own building with a hero just walks it there.
 - **Map previews.** The title screen shows a small picture of the chosen (or hovered) map, for Craft and for the Arena: terrain, bases, gold mines, creep camps, and in the Arena the lanes, towers, shrines and boss pits.
 - **Creep camps everywhere.** Every map has about eleven camps (nine on Crossroads), so there is always something for your heroes to hunt between army fights. The **Creep camps** option on the title screen picks:
-  - **Plenty** (default): the extra camps sit in the same places every time you play that map.
-  - **Plenty, random spots:** the same number, placed somewhere new each game.
+  - **Plenty** (default): extra camps, placed somewhere new every game. The map preview shows one example; click Plenty again for another.
   - **Classic (few):** only the camps the map was designed with.
   Extra camps go on open ground away from bases and mines, and always come in pairs (one on each side, mirrored or rotated like the map), so the map's layout and fairness never change. Camps nearer a base are small; out in the middle ground they're medium.
 - **The computer creeps too.** Its hero and army go camp-hunting when that is the better use of their time, mostly early on and while the hero is low level.
 - **Melee matters.** Swords, axes and cavalry have to reach their target; ranged units and towers can hit flyers; siege wrecks buildings; casters heal, slow and bloodlust on their own.
-- **A computer opponent (difficulty 1-10)** that works its economy, creeps with its heroes, expands, techs up and attacks. Levels 8-10 also mine 10-30% faster.
+- **A computer opponent (difficulty 1-10)** that works its economy, creeps with its heroes, expands, techs up and attacks. From level 4 it also mines faster than you (10% at level 5, 50% at 10).
 - **Its own soundtrack**: seven fantasy suites (Banners of Dawn, Drums of the Warband, Moonlit Grove, Frostpeak Vigil, Caravan of Sands, The Elven Watch, Siege of Ironhold). Annihilation has its own eight; the Arena mixes the orchestral and fantasy suites.
 
 ## Commander Arena
