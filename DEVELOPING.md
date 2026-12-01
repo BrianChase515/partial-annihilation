@@ -37,6 +37,7 @@ love . --arenatest 25 <seed> <size> 1v1|2v2|1v2 <level> [class1,class2,...]
 love . --tourney <coh|wih|rts> [games] [level2|mix] [level1|mix] [fixed]
 love . --twintest 15 <seed> <size> 2|4|2v2 <level>   # Commander Only: every Commander on the twin-stick bot
 love . --twinsmoke [minutes]   # Commander Only with a scripted player: menu, keys, fire, dash, pings, HUD
+tools/twinbatch.sh <games> <minutes> 2|4|2v2 <level> [size] [seed]   # many --twintest games: lengths, deaths, what hurt the Commanders (PA_TWINDBG=<team|0> traces the bots)
 ```
 
 The tourney plays many games and reports win rates and a variety score (how far apart the games are); `fixed` replays the same map and armies so the variety left is the AI's own. Match logs record each side's play and the computer's decisions.

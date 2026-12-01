@@ -80,6 +80,32 @@ local function script(minutes)
   w:damage(c, 500, nil)
   check("no damage mid-dash", c.hp == hp)
   c.dashInvuln = nil
+  -- looking around: peek with the right button, then the minimap, then C to come back
+  local UI = require("src.ui")
+  local function camOff()
+    local vw, vh = game:viewSize()
+    local cx, cy = game:screenToWorld(vw / 2, (vh - UI.PANEL_H + UI.TOP_H) / 2)
+    return U.dist(cx, cy, c.x, c.y)
+  end
+  local vw, vh = game:viewSize()
+  love.mouse.setPosition(vw - 20, (vh - UI.PANEL_H) / 2)
+  PAD.vmouse[2] = true
+  run(1.5)
+  local peekOff = camOff()
+  PAD.vmouse[2] = nil
+  run(2)
+  check("right button peeks, then comes back", peekOff > 250 and camOff() < 200, string.format("peek %d back %d", peekOff, camOff()))
+  local mmx, mmy = 10 + 4, vh - UI.PANEL_H + 10 + 4
+  game:mousepressed(mmx, mmy, 1)
+  game:mousereleased(mmx, mmy, 1)
+  run(1)
+  local freeOff = camOff()
+  check("minimap click looks away and stays", game.twinFree and freeOff > 600, string.format("off %d", freeOff))
+  game:keypressed("c"); run(1.5)
+  check("C brings the camera back", not game.twinFree and camOff() < 200, string.format("off %d", camOff()))
+  game:mousepressed(mmx, mmy, 1); game:mousereleased(mmx, mmy, 1); run(0.5)
+  w:damage(c, 50, nil); run(0.5)
+  check("a hit brings the camera back", not game.twinFree)
   -- pings
   game:keypressed("f"); run(1.5)
   local pg = w.twin.pings[w.ally[1]]

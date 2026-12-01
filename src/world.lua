@@ -1544,6 +1544,7 @@ function W:damage(o, amount, attacker)
   -- small pack can kill an unguarded expansion, while against an army they're no stronger
   if self.rtsTune and attacker and attacker.key == "scout" and D.RAID_TARGETS[o.key] then amount = amount * 1.75 end
   if self.tel then self.tel:damage(o, amount, attacker) end
+  if o.twin then TWIN.noteDamage(self, o, amount, attacker) end
   o.hp = o.hp - amount
   o.hitTimer = 0.15
   o.lastHit = self.time

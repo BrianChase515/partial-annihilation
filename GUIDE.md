@@ -244,14 +244,15 @@ A fourth mode, in the spirit of Company of Heroes, built on Annihilation's units
 
 Annihilation as a twin-stick shooter: you steer only your Commander, and the computer plays the whole RTS around you - every base, yours included (it runs your side at the difficulty set on your row of the title screen). The game still ends when a Commander dies. Pick the **Commander Only** card on the title screen; 2 to 4 players and teams work as in Annihilation. Each side starts with two Constructors, since the Commander doesn't build here. Not scored (mode version 0.1).
 
-- **Move and shoot.** WASD (or the arrow keys) moves, the mouse aims, hold the left button to fire. Shots fly where you aim and hit the first enemy in their path, and shots at any Commander are aimed the same way, at where he'll be. Keep moving and they miss.
+- **Move and shoot.** WASD or the arrow keys move (in this mode the arrows never pan the map), the mouse aims, hold the left button to fire. Shots fly where you aim and hit the first enemy in their path, and shots at any Commander are aimed the same way, at where he'll be. Keep moving and they miss.
 - **Three guns, Q / E / R** (Tab cycles; swapping takes a moment): **Cannon**, fast shells, the all-rounder against units and other Commanders. **Flak** bursts where the cursor is: it shreds aircraft and does nothing to the ground, so you aim it at the bombers yourself. **Rockets** are slow and heavy: double damage to buildings, extra against tanks and Commanders, weak against light units, and easy to sidestep.
 - **Dash** (Space or Shift): a short burst you can't be hurt during, every 3 seconds or so. The HUD shows when it's ready.
-- **Your side.** F pings "attack here" (the army goes, and its waves head there for a minute), G calls up to six nearby units to guard you for 90 seconds, H sends the army home. Kills by your Commander feed his side 30% of the victim's metal and 12% of its energy.
-- **Levels and nukes** work as in Annihilation: Z / X pick upgrades, N fires the nuke at the cursor from level 5.
+- **Looking around.** Hold the right (or middle) mouse button to look ahead toward the pointer; let go and the view comes back. Click or drag the minimap to look anywhere: the camera stays there until you press C, or snaps back the moment he's hit. The mouse wheel zooms.
+- **Your side.** F pings "attack here" (the army goes, and its waves head there for a minute; right-clicking the minimap does the same), G calls up to six nearby units to guard you for 90 seconds, H sends the army home. Your side also looks after you on its own: flak trucks ride with you once it has some, units nearby cover you when you're hurt, and it hunts a hurt enemy Commander. Kills by your Commander feed his side 30% of the victim's metal and 12% of its energy.
+- **Levels and nukes** work as in Annihilation: Z / X pick upgrades (the building ones aren't offered; Flak Mount lets every gun hit aircraft), N fires the nuke at the cursor from level 5. He repairs only at home.
+- **The computer's Commanders** play by the same rules: they keep to their army, strafe at range, dash across your shots and step out from under shells, stay out from under towers they can't take, duel you only when they're the stronger, and fall back to repair (or away from a base that's being overrun). F1 has the full controls.
 - **The bar at the bottom** shows his face: it cracks, smokes and sparks as he takes damage, shakes and glances toward a hit, and grins when he gets a kill. Beside it are his health, level, kills, guns and dash.
-- **Controller:** left stick moves, right stick aims and fires (or hold RT), A dashes, LB / RB cycle guns (X / Y / B pick Cannon / Flak / Rockets), D-pad up / left / down ping attack / guard / defend, D-pad right takes an upgrade.
-- Mouse wheel zooms; the camera rides with him and leans toward where you aim.
+- **Controller:** left stick moves, right stick aims and fires (or hold RT), A dashes, LB / RB cycle guns (X / Y / B pick Cannon / Flak / Rockets), D-pad up / left / down ping attack / guard / defend, D-pad right takes an upgrade, Back brings the camera back.
 
 ## The computer opponents
 

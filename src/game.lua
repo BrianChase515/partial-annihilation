@@ -1562,7 +1562,7 @@ function G:update(dt)
     end
   elseif tm.lastAttacked > self.lastAttackNotice + 12 and self.world.time - tm.lastAttacked < 0.5 then
     self.lastAttackNotice = self.world.time
-    self:notice("Under attack!  (press Space to jump there)", 3)
+    self:notice(self.twin and "Your side is under attack!  (look: click the minimap)" or "Under attack!  (press Space to jump there)", 3)
     if self.log and not self.firstContact then self.firstContact = true; self.log:event("First enemy attack on you") end
     local nearBase = false
     self.world:query(tm.lastAttackX, tm.lastAttackY, 160, function(o)

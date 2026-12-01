@@ -1073,7 +1073,7 @@ function Menu:draw()
     lg.print(tip, w / 2 - R.font(13):getWidth(tip) / 2, h - 57)
   end
   self:drawDropdown()
-  if self.showHelp then UI.drawHelp(self.mode == "craft" and "craft" or (self.mode == "coh" and "coh") or self.mode == "arena") end
+  if self.showHelp then UI.drawHelp(self.mode == "craft" and "craft" or (self.mode == "coh" and "coh") or (self.mode == "twin" and "twin") or self.mode == "arena") end
   if require("src.settings").open then require("src.settings").draw() end
 end
 

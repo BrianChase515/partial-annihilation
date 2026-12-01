@@ -13,7 +13,8 @@ local U = require("src.util")
 
 local TW = {}
 
-TW.SPEED_MUL = 1.7 -- the Commander moves like a shooter hero, not a slow builder
+TW.SPEED_MUL = 1.7
+TW.DEBUG = tonumber(os.getenv("PA_TWINDBG") or "") -- the Commander moves like a shooter hero, not a slow builder
 TW.DASH = { time = 0.2, speed = 470, invuln = 0.3, cooldown = 3.2 }
 TW.SWAP = 0.28 -- seconds to change guns
 TW.ZOOM = 1.3
@@ -21,7 +22,7 @@ TW.ZOOM = 1.3
 TW.ORDER = { "cannon", "flak", "rockets" }
 TW.WEAPONS = {
   cannon = {
-    key = "cannon", name = "Cannon", hotkey = "Q", damage = 44, reload = 0.42, speed = 760, range = 340, splash = 0,
+    key = "cannon", name = "Cannon", hotkey = "Q", damage = 38, reload = 0.42, speed = 760, range = 340, splash = 0,
     targets = { land = true, sea = true }, cmdMul = 1.25, col = { 1, 0.85, 0.4 },
     desc = "Fast shells. Best against units and Commanders.",
   },
@@ -31,18 +32,87 @@ TW.WEAPONS = {
     desc = "Bursts at the cursor. Shreds aircraft; useless on the ground.",
   },
   rockets = {
-    key = "rockets", name = "Rockets", hotkey = "R", damage = 120, reload = 1.45, speed = 430, range = 400, splash = 46,
+    key = "rockets", name = "Rockets", hotkey = "R", damage = 105, reload = 1.45, speed = 430, range = 400, splash = 46,
     targets = { land = true, sea = true }, bldMul = 2.2, heavyMul = 1.35, lightMul = 0.55, col = { 1, 0.5, 0.3 },
     desc = "Slow and heavy. Breaks buildings and armour; easy to dodge.",
   },
 }
 for _, w in pairs(TW.WEAPONS) do w.minRange = 0 end
 
+TW.HELP = [[
+COMMANDER ONLY  (prototype)
+
+You are the Commander. The computer runs the whole war around you - every base and army,
+yours included. Keep him alive: when he dies, your side loses.
+
+MOVE AND SHOOT
+  WASD or the arrow keys    move
+  Mouse                     aim       Left button (hold)   fire
+  Space (or Shift)          dash: a short burst nothing can hurt; about 3 s to recharge
+  Shots fly where they're aimed and hit the first enemy in the way. Shots at a Commander
+  are aimed at where he'll be - keep moving and they miss. Shells land on a spot: step out.
+
+THREE GUNS
+  Q  Cannon    fast shells; the all-rounder, best against units and Commanders
+  E  Flak      bursts at the cursor; shreds aircraft, does nothing to the ground
+  R  Rockets   slow and heavy; breaks buildings and armour, weak on light units
+  Tab cycles. Swapping takes a moment.
+
+LOOKING AROUND
+  Hold right (or middle) button   look ahead toward the pointer; let go to come back
+  Click or drag the minimap       look anywhere; C (or taking a hit) brings the camera back
+  Mouse wheel                     zoom
+
+YOUR SIDE
+  F  attack here (at the cursor)      G  nearby units guard you for 90 s
+  H  everyone back to defend the base Right-click the minimap: attack there
+  Flak trucks ride with you once your side has some; units close by cover you when you're hurt.
+  Your kills pay your side 30% of their metal and 12% of their energy.
+
+LEVELS
+  He levels from kills, as in Annihilation:  Z / X  pick an upgrade,  N  nuke at the cursor (level 5+).
+  He repairs only at home (his drop pod).
+
+CONTROLLER
+  Left stick move   Right stick aim + fire (or hold RT)   A dash   LB / RB switch guns
+  X / Y / B  Cannon / Flak / Rockets   D-pad up / left / down  attack / guard / defend
+  D-pad right  take an upgrade   Back  camera back to him
+
+Esc: menu    F1: close this]]
+
 -- kills feed the army: this share of the victim's cost goes to the Commander's side
 TW.BOUNTY = { metal = 0.3, energy = 0.12 }
 
 ---------------------------------------------------------------------------
 -- Setup
+
+-- what hurts the Commanders (for tuning: --twintest prints it)
+function TW.noteDamage(world, o, amount, attacker)
+  local st = o.twin.taken or {}
+  o.twin.taken = st
+  local k = "other"
+  if attacker and attacker.def then
+    if attacker.key == "commander" then k = "commander"
+    elseif attacker.def.building then k = "tower"
+    else k = attacker.key end
+  end
+  st[k] = (st[k] or 0) + amount
+end
+
+function TW.report(world)
+  for t = 1, world.np do
+    local c = world.teams[t].commander
+    if c and c.twin then
+      local parts = {}
+      for k, v in pairs(c.twin.taken or {}) do parts[#parts + 1] = { k, v } end
+      table.sort(parts, function(a, b) return a[2] > b[2] end)
+      local ps = {}
+      for i = 1, math.min(6, #parts) do ps[#ps + 1] = string.format("%s=%d", parts[i][1], parts[i][2]) end
+      print(string.format("TWINSTAT T%d %s L%d kills %d dealt %d dashes %d retreats %d | taken %s", t, c.alive and "alive" or "DEAD",
+        c.clevel or 0, c.twin.kills, c.twin.dealt or 0, c.twin.dashes or 0, c.twin.retreats or 0, table.concat(ps, " ")))
+    end
+  end
+end
 
 local function freeSpot(world, x, y, r)
   local map = world.map
@@ -102,8 +172,9 @@ function TW.fire(world, e, ax, ay)
   local sx, sy = e.x + dx * 14, e.y + dy * 14
   world.projectiles[#world.projectiles + 1] = {
     aimed = true, x = sx, y = sy, sx = sx, sy = sy, tx = sx + dx * life, ty = sy + dy * life, dx = dx, dy = dy, left = life,
-    speed = w.speed, damage = dmg, splash = math.max(w.splash, (w.splash > 0 and m.splash) or 0), team = e.team,
+    speed = w.speed, damage = dmg, splash = math.max(w.splash, m.splash or 0), team = e.team,
     weapon = w, tw = w, source = e, hits = w.targets, burst = w.burst,
+    hitsAir = m.hitsAir, -- (Flak Mount: every gun hits aircraft too)
   }
   e.reload = w.reload / (m.rof or 1) / (1 + 0.04 * L)
   e.turret = math.atan2(dy, dx)
@@ -152,7 +223,10 @@ local function hitOne(world, p, o)
     elseif w.lightMul and (o.def.hp or 0) < 300 then dmg = dmg * w.lightMul end
     if w.cmdMul and o.key == "commander" then dmg = dmg * w.cmdMul end
   end
+  local hp0 = o.hp
   world:damage(o, dmg, p.source)
+  local src = p.source
+  if src and src.twin then src.twin.dealt = (src.twin.dealt or 0) + math.max(0, hp0 - math.max(0, o.hp)) end
   bounty(world, p.source, o)
 end
 
@@ -216,14 +290,36 @@ end
 -- Movement (shared by the player and the bots): ctl = { mx, my (-1..1), ax, ay (aim point),
 -- fire, dash }
 
+-- a step that won't catch on corners: if the straight move (with the world's own axis slide)
+-- barely gets anywhere, try turning a little either way, the side we last slid to first
+local TURNS = { 0.6, -0.6, 1.1, -1.1 }
+local function step(world, e, mx, my)
+  local x0, y0 = e.x, e.y
+  world:tryMove(e, mx, my)
+  local want = mx * mx + my * my
+  if want < 0.01 or (e.x - x0) ^ 2 + (e.y - y0) ^ 2 >= want * 0.2 then return end
+  local got, bx, by = (e.x - x0) ^ 2 + (e.y - y0) ^ 2, e.x, e.y
+  local pref = e.twin.slide or 1
+  for k = 1, #TURNS do
+    local a = TURNS[k] * pref
+    e.x, e.y = x0, y0
+    local c, s = math.cos(a), math.sin(a)
+    world:tryMove(e, mx * c - my * s, mx * s + my * c)
+    local g = (e.x - x0) ^ 2 + (e.y - y0) ^ 2
+    if g >= want * 0.35 then e.twin.slide = a > 0 and pref or -pref; return end
+    if g > got then got, bx, by = g, e.x, e.y end
+  end
+  e.x, e.y = bx, by
+end
+
 local function moveBy(world, e, vx, vy, dt)
   local sub = math.max(1, math.ceil(math.sqrt(vx * vx + vy * vy) * dt / 10))
-  for _ = 1, sub do world:tryMove(e, vx * dt / sub, vy * dt / sub) end
+  for _ = 1, sub do step(world, e, vx * dt / sub, vy * dt / sub) end
 end
 
 function TW.updateCommander(world, e, dt)
   local tw = e.twin
-  e.orders, e.path, e.chase = {}, nil, nil
+  e.orders, e.chase = {}, nil -- (e.path stays: the bot keeps its route there)
   if tw.bot then TW.botThink(world, e, dt) end
   local ctl = tw.ctl or {}
   tw.dashCd = math.max(0, tw.dashCd - dt)
@@ -248,6 +344,7 @@ function TW.updateCommander(world, e, dt)
       dx, dy = U.norm(dx, dy)
       tw.dashT, tw.dashX, tw.dashY = TW.DASH.time, dx, dy
       tw.dashCd = TW.DASH.cooldown
+      tw.dashes = (tw.dashes or 0) + 1
       e.dashInvuln = world.time + TW.DASH.invuln
       world.effects[#world.effects + 1] = { kind = "ping", x = e.x, y = e.y, t = 0, life = 0.35, r = 0.6, g = 0.9, b = 1 }
     elseif m > 0.05 then
@@ -279,12 +376,19 @@ function TW.updateCommander(world, e, dt)
 end
 
 ---------------------------------------------------------------------------
--- Computer Commanders: strafe, keep range, dash out of incoming fire, go home to repair
+-- Computer Commanders. Every quarter second each one sizes up where he is - how fast what's
+-- around could kill him (the AI's own commanderSafe), how much of his side is with him, whether
+-- the ground ahead is under enemy towers - and picks a mode:
+--   retreat  hurt, or something here could kill him fast: back along a real route to the safest
+--            place (home if home is quiet, else wherever his guns and army are), shooting as he goes
+--   fight    a target worth it in reach: strafe at range, dash across incoming shots
+--   move     nothing in reach: walk (pathfinding) to where his army is, a little behind it
+-- Enemy Commanders are only duelled when he's the stronger (health and level), or has the backing
 
 local function strength(world, team, x, y, r, hostile)
   local s = 0
   world:query(x, y, r, function(o)
-    if o.alive and o.team and o.def.weapon and (o.built or 1) >= 1 and not (o.twin and o.team == team) then
+    if o.alive and o.team and o.def.weapon and (o.built or 1) >= 1 and not o.disarmed and not (o.twin and o.team == team) then
       local h = world:hostile(o.team, team)
       local v = o.key == "commander" and 900 * o.hp / o.maxhp or ((o.def.cost and o.def.cost.metal) or 100) * (o.def.building and 1.5 or 1)
       if h == hostile then s = s + v end
@@ -292,11 +396,47 @@ local function strength(world, team, x, y, r, hostile)
   end)
   return s
 end
+TW.strength = strength
 
 local function pickWeapon(o)
   if o.def.domain == "air" then return "flak" end
   if o.def.building or (o.def.hp or 0) >= 600 then return "rockets" end
   return "cannon"
+end
+
+-- the next step along a real route to (gx, gy) (the world's own pathfinding, re-planned when the
+-- goal moves or every few seconds)
+local function navDir(world, e, b, gx, gy)
+  if U.dist2(e.x, e.y, gx, gy) < 50 * 50 then return 0, 0 end
+  if not e.path or not e.destX or not b.navGX or U.dist2(b.navGX, b.navGY, gx, gy) > 110 * 110 or world.time > (b.navAt or 0) then
+    e.path, e.destX, e.destY = nil, nil, nil
+    world:setDest(e, gx, gy)
+    b.navGX, b.navGY, b.navAt = gx, gy, world.time + 4
+  end
+  local p = e.path and e.path[e.pathI or 1]
+  while p and e.pathI < #e.path and U.dist2(e.x, e.y, p.x, p.y) < 24 * 24 do
+    e.pathI = e.pathI + 1
+    p = e.path[e.pathI]
+  end
+  if not p then return U.norm(gx - e.x, gy - e.y) end
+  local nx, ny = U.norm(p.x - e.x, p.y - e.y)
+  return nx, ny
+end
+
+-- enemy towers covering a point (their total metal value, x1.5 as strength() counts them)
+local function towerCover(world, team, x, y)
+  local s = 0
+  world:query(x, y, 520, function(o)
+    if o.alive and o.def.building and o.def.weapon and (o.built or 1) >= 1 and o.team and world:hostile(o.team, team) then
+      local r = (o.def.weapon.range or 0) + 30
+      if U.dist2(o.x, o.y, x, y) < r * r then s = s + ((o.def.cost and o.def.cost.metal) or 150) * 1.5 end
+    end
+  end)
+  return s
+end
+
+local function power(c)
+  return c.hp * (1 + 0.12 * (c.clevel or 0)) * ((c.mods and c.mods.dmg) or 1)
 end
 
 function TW.botThink(world, e, dt)
@@ -307,29 +447,42 @@ function TW.botThink(world, e, dt)
   if not b then
     local p = game and game.players and game.players[e.team]
     local lvl = (p and p.level) or 5
-    b = { t = 0, strafe = 1, strafeT = 0, level = lvl, dodge = math.min(0.9, 0.2 + 0.07 * lvl), retreat = false }
+    b = { t = 0, strafe = 1, strafeT = 0, level = lvl, dodge = math.min(0.9, 0.25 + 0.065 * lvl), retreat = false, hist = {} }
     tw.botS = b
   end
   tw.ctl = tw.ctl or {}
   local ctl = tw.ctl
-  local hpf = e.hp / e.maxhp
-  local homeX, homeY = tm.startX or e.x, tm.startY or e.y
   -- incoming fire: dash (or sidestep) across its line
   b.dodgeScan = (b.dodgeScan or 0) - dt
   if b.dodgeScan <= 0 then
     b.dodgeScan = 0.1
     for _, p in ipairs(world.projectiles) do
-      if p.aimed and world:hostile(p.team, e.team) and U.dist2(p.x, p.y, e.x, e.y) < 220 * 220 then
+      -- shells and bombs land on a fixed spot: step out of the blast before they arrive
+      if not p.aimed and p.weapon and p.weapon.ballistic and world:hostile(p.team, e.team) then
+        local r = (p.splash or 0) + e.def.radius + 12
+        if U.dist2(p.tx, p.ty, e.x, e.y) < r * r and U.dist(p.x, p.y, p.tx, p.ty) / p.speed < 1.2 and math.random() < b.dodge + 0.1 then
+          local ax, ay = U.norm(e.x - p.tx, e.y - p.ty)
+          if ax == 0 and ay == 0 then ax, ay = math.cos(e.angle or 0), math.sin(e.angle or 0) end
+          b.side = 1
+          b.sideUntil = world.time + 0.5
+          b.sideX, b.sideY = ax, ay
+          b.shellDodge = world.time + 0.5
+          if tw.dashCd <= 0 and p.damage >= 70 and e.hp < e.maxhp * 0.6 then ctl.dash = true; b.dashX, b.dashY = ax, ay end
+          break
+        end
+      end
+      if p.aimed and world:hostile(p.team, e.team) and U.dist2(p.x, p.y, e.x, e.y) < 230 * 230 then
         local ox, oy = e.x - p.x, e.y - p.y
         local along = ox * p.dx + oy * p.dy
         if along > 0 and along / p.speed < 0.45 then
           local cx, cy = p.x + p.dx * along, p.y + p.dy * along
           if U.dist2(cx, cy, e.x, e.y) < (e.def.radius + 10) ^ 2 and math.random() < b.dodge then
             b.side = (ox * -p.dy + oy * p.dx) >= 0 and 1 or -1
-            b.sideUntil = world.time + 0.3
-            if tw.dashCd <= 0 and (p.damage >= 60 or math.random() < 0.35) then
+            b.sideUntil = world.time + 0.35
+            b.sideX, b.sideY = -p.dy * b.side, p.dx * b.side
+            if tw.dashCd <= 0 and (p.damage >= 60 or e.hp < e.maxhp * 0.5 or math.random() < 0.3) then
               ctl.dash = true
-              ctl.mx, ctl.my = -p.dy * b.side, p.dx * b.side
+              b.dashX, b.dashY = -p.dy * b.side, p.dx * b.side
             end
             break
           end
@@ -337,96 +490,190 @@ function TW.botThink(world, e, dt)
       end
     end
   end
+  -- every frame: steer (the plan comes from the think below)
+  local function steer()
+    local mx, my = 0, 0
+    if b.mode == "retreat" or b.mode == "move" then
+      mx, my = navDir(world, e, b, b.gx, b.gy)
+      -- (retreating with an enemy close: keep a little sideways motion, harder to hit)
+      if b.mode == "retreat" and b.tgt then
+        local px, py = -my * b.strafe, mx * b.strafe
+        mx, my = mx + px * 0.35, my + py * 0.35
+      end
+    elseif b.mode == "fight" and b.tgt and b.tgt.alive then
+      local tgt = b.tgt
+      local d = U.dist(e.x, e.y, tgt.x, tgt.y)
+      local rx, ry = U.norm(tgt.x - e.x, tgt.y - e.y)
+      local radial = U.clamp((d - b.keep) / 80, -1, 1)
+      local side = (b.sideUntil and world.time < b.sideUntil) and b.side or b.strafe
+      mx, my = rx * radial - ry * side * 0.8, ry * radial + rx * side * 0.8
+    end
+    if b.sideUntil and world.time < b.sideUntil and b.sideX and (b.mode ~= "fight" or (b.shellDodge and world.time < b.shellDodge)) then
+      -- sidestep across the shot's line
+      mx, my = mx * 0.5 + b.sideX, my * 0.5 + b.sideY
+    end
+    if ctl.dash and b.dashX then mx, my = b.dashX, b.dashY; b.dashX = nil end
+    ctl.mx, ctl.my = mx, my
+  end
+  -- aim every frame at the chosen target, leading it
+  local function aim()
+    local tgt = b.tgt
+    if not tgt or not tgt.alive then
+      ctl.fire = false
+      ctl.ax, ctl.ay = e.x + math.cos(e.angle or 0) * 100, e.y + math.sin(e.angle or 0) * 100
+      return
+    end
+    local w = TW.WEAPONS[ctl.weapon or tw.weapon]
+    local d = U.dist(e.x, e.y, tgt.x, tgt.y)
+    local vx, vy = 0, 0
+    if tgt.twin then vx, vy = tgt.twin.vx, tgt.twin.vy
+    elseif tgt.moving then
+      local a = tgt.angle or 0
+      local sp = world:speedOf(tgt)
+      vx, vy = math.cos(a) * sp, math.sin(a) * sp
+    end
+    local tt = d / w.speed * (0.45 + 0.055 * b.level)
+    ctl.ax = tgt.x + vx * tt + b.errX
+    ctl.ay = tgt.y + vy * tt + b.errY
+    ctl.fire = d <= w.range * 1.02 and not (w.targets.air and tgt.def.domain ~= "air") and not (w.targets.land and tgt.def.domain == "air")
+  end
   b.t = b.t - dt
-  if b.t > 0 then return end
-  b.t = 0.2 + math.random() * 0.1
-  -- go home to repair, come back when whole
-  if hpf < 0.4 then b.retreat = true elseif hpf > 0.92 then b.retreat = false end
-  -- target: the most valuable thing in reach (an enemy Commander above all)
+  if b.t > 0 then
+    steer(); aim()
+    return
+  end
+  b.t = 0.22 + math.random() * 0.08
+  local ai = game and aiOf(game, e.team)
+  local hpf = e.hp / e.maxhp
+  local homeX, homeY = world:homeOf(e.team)
+  homeX, homeY = homeX or tm.startX or e.x, homeY or tm.startY or e.y
+  -- how fast he's losing health (over the last ~3 s)
+  local h = b.hist
+  h[#h + 1] = { t = world.time, hp = e.hp }
+  while #h > 1 and world.time - h[1].t > 3 do table.remove(h, 1) end
+  local lost = (h[1].hp - e.hp) / e.maxhp
+  local killT = math.huge
+  if ai and ai.commanderSafe then
+    local _, kt = ai:commanderSafe(e, e.x, e.y, 420)
+    killT = kt
+  end
+  local danger = strength(world, e.team, e.x, e.y, 450, true)
+  local support = strength(world, e.team, e.x, e.y, 450, false) + 700 * hpf
+  -- retreat: hurt, bleeding fast, or something here kills him in seconds; back when whole
+  local cautious = 0.03 * (b.level - 5)
+  if not b.retreat and (hpf < 0.4 + cautious or (hpf < 0.75 and (killT < 9 or lost > 0.28)) or (killT < 5 and danger > support)
+    or (killT < 9 and danger > support * 1.3 + 400)) then -- (outgunned out there: leave while still healthy)
+    b.retreat = true
+    tw.retreats = (tw.retreats or 0) + 1
+    -- where to: home if it's quiet there, else the safest place nearby (the AI's own choice)
+    local hd = strength(world, e.team, homeX, homeY, 550, true)
+    local hs = strength(world, e.team, homeX, homeY, 550, false)
+    if hd > hs * 0.8 + 300 and ai and ai.escapePoint then
+      b.rx, b.ry = ai:escapePoint(e)
+    else
+      b.rx, b.ry = homeX, homeY
+    end
+  elseif b.retreat then
+    -- he only repairs at home: once home is quiet again, that's where he goes; out of the fight
+    -- somewhere else (home overrun) he comes back in when it's calm and he's not badly hurt
+    local away = U.dist2(b.rx, b.ry, homeX, homeY) > 300 * 300
+    if danger == 0 then b.calm = (b.calm or 0) + 1 else b.calm = 0 end
+    if away and b.calm >= 12 then
+      local hd = strength(world, e.team, homeX, homeY, 550, true)
+      if hd == 0 then b.rx, b.ry = homeX, homeY
+      elseif hpf > 0.6 then b.retreat = false end
+    end
+    if hpf > 0.92 then b.retreat = false end
+  end
+  -- where to be (and the anchor his fights stay near): early on, at home; later a little behind his army, or where his player pinged
+  b.frontT = (b.frontT or 0) - 1
+  if b.frontT <= 0 then
+    b.frontT = 6
+    local sx, sy, n = 0, 0, 0
+    for _, o in ipairs(world.entities) do
+      if o.alive and o.team == e.team and o.def.weapon and not o.def.building and o.key ~= "commander"
+        and o.def.domain == "land" and not o.disarmed and U.dist2(o.x, o.y, homeX, homeY) > 450 * 450 then
+        sx, sy, n = sx + o.x, sy + o.y, n + 1
+      end
+    end
+    local mx, my = world.map.w * world.T / 2, world.map.h * world.T / 2
+    if world.time > 150 and n >= 4 then
+      local ax, ay = sx / n, sy / n
+      local bx, by = U.norm(homeX - ax, homeY - ay)
+      b.fx, b.fy = ax + bx * 140, ay + by * 140
+    else
+      b.fx, b.fy = homeX + (mx - homeX) * 0.18, homeY + (my - homeY) * 0.18
+    end
+    local pg = world.twin.pings[world.ally[e.team]]
+    if pg and pg.kind == "attack" and world.time < pg.untilT then b.fx, b.fy = pg.x, pg.y end
+    if pg and pg.kind == "defend" and world.time < pg.untilT then b.fx, b.fy = homeX, homeY end
+  end
+  -- target: the most valuable thing in reach that's worth fighting for here
   local look = 520
+  local towersHere = towerCover(world, e.team, e.x, e.y)
   local tgt, ts
   world:query(e.x, e.y, look, function(o)
     if o.alive and o.team and world:hostile(o.team, e.team) and not o.neutral and not o.dormant
       and not (o.fadeUntil and world.time < o.fadeUntil) and world:spotted(e, o) then
       local d = U.dist(e.x, e.y, o.x, o.y)
-      if d < look then
+      -- (a leash: nothing that would drag him far from his army, unless it's on top of him)
+      if d < look and (d < 260 or not b.fx or U.dist2(o.x, o.y, b.fx, b.fy) < 700 * 700) then
         local s = d
-        if o.key == "commander" then s = s - 260 end
-        if o.def.domain == "air" then s = s - 120 end
+        local ok = true
+        if o.key == "commander" then
+          -- a duel only when he's the stronger, or has the backing
+          if power(e) >= power(o) * 0.9 or support > danger * 1.3 then s = s - 260 else s = s + 150 end
+        end
+        if o.def.domain == "air" then s = s - 140 end
         if o.def.weapon then s = s - 80 end
-        if o.def.building and o.def.weapon then s = s + 140 end -- towers: shoot them last
-        if not ts or s < ts then tgt, ts = o, s end
+        -- under their towers: only with an army there to take them
+        if not b.retreat then
+          local cover = towerCover(world, e.team, o.x, o.y)
+          if cover > 0 and cover > (support - 700 * hpf) * 0.8 then
+            if o.def.building and o.def.weapon and d > (o.def.weapon.range or 0) + 20 then ok = false
+            elseif not o.def.building or not o.def.weapon then ok = false end
+          end
+        end
+        if ok and (not ts or s < ts) then tgt, ts = o, s end
       end
     end
   end)
-  -- the army's front: the middle of our fighting units away from home
-  local gx, gy
-  if b.retreat then
-    gx, gy = homeX, homeY
-  else
-    b.frontT = (b.frontT or 0) - 1
-    if b.frontT <= 0 then
-      b.frontT = 8
-      local sx, sy, n = 0, 0, 0
-      for _, o in ipairs(world.entities) do
-        if o.alive and o.team == e.team and o.def.weapon and not o.def.building and o.key ~= "commander"
-          and o.def.domain == "land" and U.dist2(o.x, o.y, homeX, homeY) > 500 * 500 then
-          sx, sy, n = sx + o.x, sy + o.y, n + 1
-        end
-      end
-      local mx, my = world.map.w * world.T / 2, world.map.h * world.T / 2
-      if n >= 3 then b.fx, b.fy = sx / n, sy / n
-      else b.fx, b.fy = homeX + (mx - homeX) * 0.3, homeY + (my - homeY) * 0.3 end
-      -- a ping from his side's player: go there
-      local pg = world.twin.pings[world.ally[e.team]]
-      if pg and pg.kind == "attack" and world.time < pg.untilT then b.fx, b.fy = pg.x, pg.y end
-    end
-    gx, gy = b.fx, b.fy
+  -- already standing under towers he can't take on: back out
+  if not b.retreat and towersHere > 0 and towersHere > (support - 700 * hpf) * 0.8 + 200 then
+    b.retreat = true
+    b.rx, b.ry = homeX, homeY
+    b.backOut = world.time + 3
   end
-  -- weighing the fight: badly outgunned, he backs off
-  local danger = strength(world, e.team, e.x, e.y, 420, true)
-  local support = strength(world, e.team, e.x, e.y, 420, false) + 600 * hpf
-  local outgunned = danger > support * 1.4
-  local mx, my = 0, 0
+  if b.backOut and world.time > b.backOut and towersHere == 0 and hpf > 0.6 then b.retreat, b.backOut = false, nil end
+  b.tgt = tgt
+  b.errX = (math.random() - 0.5) * (11 - b.level) * 3
+  b.errY = (math.random() - 0.5) * (11 - b.level) * 3
   if tgt then
     local want = pickWeapon(tgt)
     if want ~= tw.weapon then ctl.weapon = want end
-    local w = TW.WEAPONS[ctl.weapon or tw.weapon]
-    local d = U.dist(e.x, e.y, tgt.x, tgt.y)
-    local keep = w.range * (tgt.def.building and tgt.def.weapon and 1.0 or 0.75)
-    if b.retreat or outgunned then keep = w.range * 1.3 end
-    local rx, ry = U.norm(tgt.x - e.x, tgt.y - e.y)
-    local radial = U.clamp((d - keep) / 80, -1, 1)
-    b.strafeT = b.strafeT - 0.25
-    if b.strafeT <= 0 then b.strafe, b.strafeT = -b.strafe, 1.5 + math.random() * 2 end
-    local side = (b.sideUntil and world.time < b.sideUntil) and b.side or b.strafe
-    mx, my = rx * radial - ry * side * 0.8, ry * radial + rx * side * 0.8
-    if b.retreat then
-      local hx, hy = U.norm(homeX - e.x, homeY - e.y)
-      mx, my = mx * 0.4 + hx, my * 0.4 + hy
-    end
-    -- aim: lead the target a little, worse at low levels
-    local tv = tgt.twin
-    local vx, vy = 0, 0
-    if tv then vx, vy = tv.vx, tv.vy
-    elseif tgt.moving and tgt.path then
-      local a = tgt.angle or 0
-      local sp = world:speedOf(tgt)
-      vx, vy = math.cos(a) * sp, math.sin(a) * sp
-    end
-    local tt = d / w.speed * (0.4 + 0.06 * b.level)
-    local err = (11 - b.level) * 3
-    ctl.ax = tgt.x + vx * tt + (math.random() - 0.5) * err
-    ctl.ay = tgt.y + vy * tt + (math.random() - 0.5) * err
-    ctl.fire = d <= w.range * 1.02 and not (w.targets.air and tgt.def.domain ~= "air")
-  else
-    ctl.fire = false
-    if ctl.weapon == nil and tw.weapon ~= "cannon" then ctl.weapon = "cannon" end
-    local d = U.dist(e.x, e.y, gx, gy)
-    if d > 90 then mx, my = U.norm(gx - e.x, gy - e.y) end
-    ctl.ax, ctl.ay = e.x + math.cos(e.angle or 0) * 100, e.y + math.sin(e.angle or 0) * 100
+  elseif tw.weapon ~= "cannon" then
+    ctl.weapon = "cannon"
   end
-  if not ctl.dash then ctl.mx, ctl.my = mx, my end
+  b.strafeT = b.strafeT - 0.25
+  if b.strafeT <= 0 then b.strafe, b.strafeT = -b.strafe, 1.2 + math.random() * 2 end
+  if b.retreat then
+    b.mode, b.gx, b.gy = "retreat", b.rx, b.ry
+  elseif tgt then
+    local w = TW.WEAPONS[ctl.weapon or tw.weapon]
+    b.mode = "fight"
+    b.keep = w.range * ((tgt.def.building and tgt.def.weapon) and 0.95 or 0.75)
+    if tgt.key == "commander" and power(e) < power(tgt) then b.keep = w.range * 0.95 end
+    if danger > support then b.keep = w.range * 0.95 end
+  else
+    b.mode, b.gx, b.gy = "move", b.fx, b.fy
+  end
+  if TW.DEBUG and world.time - (b.dbgT or -99) > 2 and (e.team == TW.DEBUG or TW.DEBUG == 0) then
+    b.dbgT = world.time
+    print(string.format("BOT t=%d T%d %s hp=%d%% killT=%.0f lost=%.2f dng=%d sup=%d home=%d tgt=%s twr=%d pathN=%d pos=%d,%d",
+      world.time, e.team, b.mode, hpf * 100, math.min(killT, 99), lost, danger, support, U.dist(e.x, e.y, homeX, homeY),
+      tgt and tgt.key or "-", towersHere, e.path and #e.path or 0, e.x, e.y))
+  end
+  steer(); aim()
 end
 
 ---------------------------------------------------------------------------
@@ -453,8 +700,36 @@ function TW.aiThink(ai)
     pg.done = true
     TW.applyPing(ai, pg)
   end
+  -- the side looks after its Commander: flak trucks ride with him once it has some, units close by
+  -- cover him when he's in trouble, and a hurt enemy Commander in reach gets hunted down
+  if ai.escortFlak and w.time > 200 then ai:escortFlak(c) end
+  if ai.goForTheKill then ai:goForTheKill() end
+  TW.coverCommander(ai, c)
   -- guards called with G go back to the army after a while
   if ai.twinGuards and w.time > (ai.twinGuardsUntil or 0) then TW.releaseGuards(ai) end
+end
+
+function TW.coverCommander(ai, c)
+  local w = ai.world
+  if w.time < (ai.nextCover or 0) then return end
+  if not (c.lastHit and w.time - c.lastHit < 2.5) or c.hp > c.maxhp * 0.7 then return end
+  local danger = strength(w, c.team, c.x, c.y, 500, true)
+  if danger <= 0 then return end
+  ai.nextCover = w.time + 3
+  local near = {}
+  for _, u in ipairs(w.entities) do
+    if u.alive and u.team == ai.team and u.def.weapon and not u.def.building and u.key ~= "commander" and u.key ~= "builder"
+      and not u.disarmed and u.def.domain ~= "sea" and u.def.domain ~= "sub" and not (ai.reserved and ai.reserved[u]) then
+      local d = U.dist2(u.x, u.y, c.x, c.y)
+      if d < 900 * 900 then near[#near + 1] = { u = u, d = d } end
+    end
+  end
+  table.sort(near, function(a, b) return a.d < b.d end)
+  for i = 1, math.min(6, #near) do
+    local u = near[i].u
+    w:issue(u, { type = "amove", x = c.x, y = c.y })
+    ai.wave[u] = nil
+  end
 end
 
 function TW.releaseGuards(ai)
@@ -621,6 +896,7 @@ function TW.keypressed(game, key)
     else
       game:notice(c.nukeReady and "Nuke not ready yet" or "The Nuke unlocks at Commander level 5", 1.5)
     end
+  elseif key == "c" or key == "home" then TW.snapBack(game)
   elseif key == "tab" then
     local i = 1
     for k, n in ipairs(TW.ORDER) do if n == c.twin.weapon then i = k end end
@@ -646,6 +922,7 @@ function TW.padPressed(game, b)
   elseif b == "dpleft" then TW.ping(game, "rally")
   elseif b == "dpdown" then TW.ping(game, "defend")
   elseif b == "dpright" then game:pickUpgrade(1)
+  elseif b == "back" then TW.snapBack(game)
   else return false end
   return true
 end
@@ -658,22 +935,47 @@ function TW.updateCamera(game, dt)
   local c = w.teams[1].commander
   if not c or not c.alive then return false end
   local UI = require("src.ui")
+  -- looking round the map from the minimap: the camera stays put until C, or until he's hit
+  if game.twinFree then
+    if c.lastHit and w.time - c.lastHit < 0.2 and (game.twinFreeAt or 0) < c.lastHit then
+      game.twinFree = nil
+      game:notice("Under fire - camera back on your Commander", 1.5)
+    else
+      if not game.twinFreeAt then game.twinFreeAt = w.time end
+      return true
+    end
+  end
+  game.twinFreeAt = nil
   local vw, vh = game:viewSize()
   local z = game.cam.zoom
   local ctl = c.twin and c.twin.ctl
   local lx, ly = 0, 0
-  if ctl and ctl.ax then
+  local sx, sy = love.mouse.getPosition()
+  local peek = (love.mouse.isDown(2) or love.mouse.isDown(3)) and not UI.overPanel(game, sx, sy)
+  if peek then
+    -- peek: hold the right (or middle) button and the view slides toward the pointer, up to
+    -- about a screen away; let go and it comes back
+    local cx, cy = vw / 2, (vh - UI.PANEL_H + UI.TOP_H) / 2
+    lx, ly = (sx - cx) / z * 1.25, (sy - cy) / z * 1.25
+    game.twinPeek = true
+  elseif ctl and ctl.ax then
+    game.twinPeek = nil
     lx, ly = (ctl.ax - c.x) * 0.25, (ctl.ay - c.y) * 0.25
     local m = math.sqrt(lx * lx + ly * ly)
     if m > 140 then lx, ly = lx / m * 140, ly / m * 140 end
   end
   local tx = c.x + lx - vw / 2 / z
   local ty = c.y + ly - (vh - UI.PANEL_H + UI.TOP_H) / 2 / z
-  local k = math.min(1, dt * 7)
+  local k = math.min(1, dt * (peek and 4 or 7))
   game.cam.x = game.cam.x + (tx - game.cam.x) * k
   game.cam.y = game.cam.y + (ty - game.cam.y) * k
   game:clampCam()
   return true
+end
+
+-- back to the Commander (C, or the gamepad's Back button)
+function TW.snapBack(game)
+  game.twinFree, game.twinFreeAt = nil, nil
 end
 
 function TW.wheel(game, dy)
@@ -1023,8 +1325,17 @@ function TW.drawHUD(game, L)
   -- help line
   lg.setFont(font(11))
   lg.setColor(0.5, 0.56, 0.64)
-  local help = "WASD move  ·  mouse aim, hold left button to fire  ·  Q/E/R guns  ·  Space dash  ·  F attack here  ·  G guard me  ·  H defend base  ·  N nuke  ·  Z/X upgrades"
+  local help = "WASD / arrows move  ·  mouse aim, left button fire  ·  Q/E/R guns  ·  Space dash  ·  hold right button: look ahead  ·  minimap: look (C back)  ·  F attack here  ·  G guard me  ·  H defend  ·  N nuke  ·  Z/X upgrades"
   lg.printf(help, x0, L.panelY + UI.PANEL_H - 18, W - x0 - 12, "center")
+  if game.twinFree and c.alive then
+    local msg = "Looking around  -  C (or a hit) brings the camera back"
+    lg.setFont(font(15))
+    local tw2 = font(15):getWidth(msg) + 28
+    lg.setColor(0.05, 0.07, 0.1, 0.85)
+    lg.rectangle("fill", W / 2 - tw2 / 2, L.panelY - 44, tw2, 30, 6)
+    lg.setColor(1, 0.85, 0.4)
+    lg.print(msg, W / 2 - tw2 / 2 + 14, L.panelY - 38)
+  end
   local pg = w.twin.pings[w.ally[1]]
   if pg and w.time - pg.t < 6 and pg.n then
     lg.setColor(0.7, 0.9, 0.7)

@@ -418,6 +418,7 @@ local function runAutotest()
     for p = 1, world.np do t[#t + 1] = p .. "=" .. math.floor(world.score[p].pts) end
     print("SCORES", table.concat(t, " "))
   end
+  if world.twin then require("src.twin").report(world) end
   print("RESULT", world.over and ("winner alliance " .. world.over.winnerAlly .. " at " .. math.floor(world.over.time) .. "s") or "no winner",
     "eliminated:", table.concat(dead, ","), "entities", #world.entities)
   -- point the camera at the action for the screenshot

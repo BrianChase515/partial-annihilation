@@ -1182,6 +1182,7 @@ function UI.minimapDrag(game, x, y)
   y = U.clamp(y, mm.y, mm.y + mm.s)
   local wx, wy = UI.minimapToWorld(game, x, y)
   if wx then game:centerOn(wx, wy) end
+  if game.twin then game.twinFree = true end
 end
 
 ---------------------------------------------------------------------------
@@ -2065,7 +2066,7 @@ UI.COH_HELP = COH_HELP
 
 function UI.drawHelp(arena)
   local w, h = lg.getDimensions()
-  local text = arena == "craft" and craftUI().HELP or (arena == "coh" and COH_HELP) or (arena and ARENA_HELP or HELP)
+  local text = arena == "craft" and craftUI().HELP or (arena == "coh" and COH_HELP) or (arena == "twin" and require("src.twin").HELP) or (arena and ARENA_HELP or HELP)
   local f = font(12)
   local lines = {}
   for l in (text .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = l end
@@ -2842,7 +2843,7 @@ function UI.draw(game)
 
   if not game.showHelp and not game.menuOpen then UI.drawPendingTip(game) else game.pendingTip = nil end
   if not game.menuOpen then UI.drawMercy(game) end
-  if game.showHelp then UI.drawHelp(game.craft and "craft" or (game.world.squads and "coh") or game.arena) end
+  if game.showHelp then UI.drawHelp(game.craft and "craft" or (game.world.squads and "coh") or (game.twin and "twin") or game.arena) end
   if game.menuOpen then UI.drawMenu(game) end
   if game.autoOpen then require("src.automation").draw(game, font) end
   if require("src.settings").open then require("src.settings").draw() end
@@ -2929,7 +2930,10 @@ function UI.click(game, x, y, b)
       else
         game:centerOn(wx, wy)
         game.minimapDrag = true
+        if game.twin then game.twinFree = true end -- (Commander Only: look away until C or a hit)
       end
+    elseif b == 2 and game.twin then
+      require("src.twin").ping(game, "attack", wx, wy) -- (Commander Only: right-click the minimap = attack here)
     elseif b == 2 then
       game:rightClick(wx, wy, love.keyboard.isDown("lshift", "rshift"))
     end
