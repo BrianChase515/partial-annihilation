@@ -208,14 +208,22 @@ function TW.fire(world, e, ax, ay)
   local range = g.range
   local L = e.clevel or 0
   local dmg = g.damage * (1 + 0.06 * L)
+  -- each trigger pull fires from one arm cannon, the next from the other; the shots angle in
+  -- to meet at the aim point (or fly straight ahead when the aim is right on top of him)
+  local ox, oy = world:muzzle(e, math.atan2(dy, dx))
+  if len > 80 then
+    local ndx, ndy, nl = U.norm(ax - ox, ay - oy)
+    if nl > 1 then dx, dy = ndx, ndy end
+  end
   local life = range
-  if w.burst then life = U.clamp(len, 60, range) end -- flak bursts at the aim point
+  if w.burst then life = U.clamp(U.dist(ox, oy, ax, ay), 60, range) end -- flak bursts at the aim point
   local n = g.salvo
+  e.fireT = world.time
   for k = 1, n do
     -- (a salvo fans out a little)
     local a = n > 1 and (k - (n + 1) / 2) * (w.spread or 0) or 0
     local ddx, ddy = dx * math.cos(a) - dy * math.sin(a), dx * math.sin(a) + dy * math.cos(a)
-    local sx, sy = e.x + ddx * 14, e.y + ddy * 14
+    local sx, sy = ox, oy
     world.projectiles[#world.projectiles + 1] = {
       aimed = true, x = sx, y = sy, sx = sx, sy = sy, tx = sx + ddx * life, ty = sy + ddy * life, dx = ddx, dy = ddy, left = life,
       speed = w.speed * (1 - 0.04 * (k - 1)), damage = dmg, splash = g.splash, team = e.team,

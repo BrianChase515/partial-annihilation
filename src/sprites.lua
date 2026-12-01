@@ -417,8 +417,37 @@ function S.draw(e, tr, tg, tb, alpha, shade, noShadow)
     lg.setColor(0, 0, 0, 0.3 * alpha)
     lg.draw(sp.shadow, e.x + sx, e.y + sy, a, ss, ss, def.px / 4, def.px / 4)
   end
-  drawPart(sp.body, e.x, e.y, a, s, half, tr, tg, tb, alpha, shade)
-  if sp.turret then drawPart(sp.turret, e.x, e.y, ta, s, half, tr, tg, tb, alpha, shade) end
+  -- attacking: a picture with no turret turns to face what it's hitting; melee fighters lunge
+  -- and twist into the blow (so the weapon in the picture sweeps), shooters rock back, and
+  -- turrets recoil (the Commander's twists away from the arm cannon that just fired)
+  local bx, by, tx, ty = e.x, e.y, e.x, e.y
+  local now = S.now
+  if now and not def.building then
+    local st = e.swingT
+    local ft = e.fireT
+    if not sp.turret and e.turret and ((st and now - st < 1.2) or (ft and now - ft < 1.2)) then a = e.turret end
+    if st and now - st >= 0 and now - st < 0.3 and not sp.turret then
+      local p = (now - st) / 0.3
+      local dir = e.swingDir or 1
+      local sa = e.swingA or a
+      local push = math.sin(p * math.pi) * r * 0.4
+      bx, by = bx + math.cos(sa) * push, by + math.sin(sa) * push
+      -- wind up the other way, then strike through
+      a = a + dir * (p < 0.3 and -0.5 * (p / 0.3) or (-0.5 + 1.1 * ((p - 0.3) / 0.7) ^ 0.6) * (1 - p * 0.6))
+    elseif ft and now - ft >= 0 and now - ft < 0.2 then
+      local k = 1 - (now - ft) / 0.2
+      local fa = sp.turret and ta or a
+      local kick = r * (sp.turret and 0.16 or 0.14) * k
+      if sp.turret then
+        tx, ty = tx - math.cos(fa) * kick, ty - math.sin(fa) * kick
+        if e.gunSide then ta = ta + e.gunSide * 0.07 * k end
+      else
+        bx, by = bx - math.cos(fa) * kick, by - math.sin(fa) * kick
+      end
+    end
+  end
+  drawPart(sp.body, bx, by, a, s, half, tr, tg, tb, alpha, shade)
+  if sp.turret then drawPart(sp.turret, tx, ty, ta, s, half, tr, tg, tb, alpha, shade) end
   lg.pop()
   return true
 end

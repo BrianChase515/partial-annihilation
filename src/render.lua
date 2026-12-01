@@ -849,7 +849,21 @@ function R.drawWorld(cam, game)
 
   if world.arena and world.arena.jungle then require("src.jungle").draw(world) end
   if world.craft then require("src.craft_ui").drawWorld(world, x0, y0, x1, y1, list) end
+  SPRITES.now = world.time
   for _, e in ipairs(list) do R.drawEntity(e, cam, sel[e]) end
+  -- the Commander's muzzle flash, at the tip of the arm cannon that just fired
+  for _, e in ipairs(list) do
+    if e.gunSide and e.alive and e.flash and e.flash > 0 and e.turret then
+      local r = e.def.radius or 15
+      local c, s = math.cos(e.turret), math.sin(e.turret)
+      local fx, fy = e.x + c * r * 1.62 - s * r * 0.78 * e.gunSide, e.y + s * r * 1.62 + c * r * 0.78 * e.gunSide
+      local k = e.flash / 0.08
+      lg.setColor(1, 0.85, 0.4, 0.55 * k)
+      lg.circle("fill", fx, fy, 5 + 3 * k)
+      lg.setColor(1, 1, 0.85, 0.95 * k)
+      lg.circle("fill", fx, fy, 2.5 + 1.5 * k)
+    end
+  end
   -- melee swings: a blade sweeps across the target's side over a quarter of a second, with a
   -- fading arc behind it (cheap: a few lines, only for units that swung just now)
   for _, e in ipairs(list) do

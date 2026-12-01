@@ -1084,6 +1084,18 @@ end
 local NOMODS = {}
 function W:modsOf(e) return e.mods or NOMODS end
 
+-- where a shot leaves the shooter, aimed along angle a. The Commander fires from its two arm
+-- cannons in turn (the barrel tips on its picture: 1.5 radii ahead, 0.78 to each side); anything
+-- else from its centre. Returns x, y and which side fired (-1 / 1, or nil).
+function W:muzzle(e, a)
+  if e.key ~= "commander" or e.class then return e.x, e.y end
+  local side = -(e.gunSide or 1)
+  e.gunSide = side
+  local r = e.def.radius or 15
+  local c, s = math.cos(a), math.sin(a)
+  return e.x + c * r * 1.5 - s * r * 0.78 * side, e.y + s * r * 1.5 + c * r * 0.78 * side, side
+end
+
 -- timed buff value (Arena skills), or nil
 function W:bv(e, key)
   local v
@@ -1375,6 +1387,7 @@ function W:fire(e, o, wov)
     e.swingT, e.swingA = self.time, math.atan2(o.y - e.y, o.x - e.x)
     e.swingDir = -(e.swingDir or 1) -- (alternate forehand and backhand)
   end
+  e.fireT = self.time   -- (the renderer kicks the picture back for a moment: sprites.lua)
   local tx, ty = o.x, o.y
   if w.ballistic and not o.def.building then
     -- slight inaccuracy for artillery and bombs
@@ -1407,10 +1420,11 @@ function W:fire(e, o, wov)
     e.wpnCopy = e.wpnCopy or setmetatable({}, { __index = w })
     wpn = e.wpnCopy
   end
+  local mx, my = self:muzzle(e, math.atan2(o.y - e.y, o.x - e.x))
   self.projectiles[#self.projectiles + 1] = {
-    x = e.x, y = e.y, tx = tx, ty = ty, target = (not w.ballistic) and o or nil,
+    x = mx, y = my, tx = tx, ty = ty, target = (not w.ballistic) and o or nil,
     speed = w.speed, damage = dmg, splash = math.max(w.splash, m.splash or 0), team = e.team,
-    weapon = wpn, sx = e.x, sy = e.y, source = e, hitsAir = m.hitsAir,
+    weapon = wpn, sx = mx, sy = my, source = e, hitsAir = m.hitsAir,
   }
   -- Commander Wars: shots at a Commander fly where they're aimed, so he can dodge them
   if self.twin and o.twin and o.alive and not w.ballistic and not e.def.building then
