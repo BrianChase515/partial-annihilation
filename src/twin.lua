@@ -26,20 +26,38 @@ TW.WEAPONS = {
   cannon = {
     key = "cannon", name = "Cannon", hotkey = "Q", damage = 30, reload = 0.28, speed = 840, range = 360, splash = 0,
     targets = { land = true, sea = true }, cmdMul = 1.3, lightMul = 1.3, bldMul = 0.5, heavyMul = 0.75, col = { 1, 0.85, 0.4 },
+    mk2 = { dmg = 1.4, rof = 1.2, range = 1.15 },
     desc = "Rapid and accurate. Use on Commanders and light, fast units; weak on buildings and armour.",
   },
   flak = {
     key = "flak", name = "Flak", hotkey = "E", damage = 40, reload = 0.3, speed = 950, range = 440, splash = 55, burst = true,
     targets = { air = true }, col = { 0.55, 0.9, 1 },
+    mk2 = { dmg = 1.4, splash = 1.5 },
     desc = "Bursts at the cursor. Use on aircraft; it does nothing to the ground.",
   },
   rockets = {
     key = "rockets", name = "Rockets", hotkey = "R", damage = 46, salvo = 3, spread = 0.11, reload = 1.7, speed = 390, range = 330, splash = 50,
     targets = { land = true, sea = true }, bldMul = 2.5, heavyMul = 1.5, cmdMul = 0.8, lightMul = 0.4, col = { 1, 0.5, 0.3 },
+    mk2 = { dmg = 1.15, rof = 1.25, salvo = 4 },
     desc = "A slow three-rocket salvo. Use on buildings, tanks and ships; light units slip it.",
   },
 }
 for _, w in pairs(TW.WEAPONS) do w.minRange = 0 end
+
+-- a gun as he has it now: its Mk II card (if he took it) and his upgrades
+function TW.gun(e, key)
+  local w = TW.WEAPONS[key or e.twin.weapon]
+  local m = e.mods or {}
+  local mk = (e.twin.wl and (e.twin.wl[w.key] or 1) >= 2) and w.mk2 or nil
+  return {
+    w = w, mk = mk ~= nil,
+    range = w.range * (m.range or 1) * (mk and mk.range or 1),
+    reload = w.reload / (m.rof or 1) / (mk and mk.rof or 1),
+    damage = w.damage * (m.dmg or 1) * (mk and mk.dmg or 1),
+    splash = math.max(w.splash * (mk and mk.splash or 1), m.splash or 0),
+    salvo = (mk and mk.salvo) or w.salvo or 1,
+  }
+end
 
 TW.HELP = [[
 COMMANDER WARS  (prototype)
@@ -184,12 +202,13 @@ function TW.fire(world, e, ax, ay)
   local m = weaponMods(e)
   local dx, dy, len = U.norm(ax - e.x, ay - e.y)
   if len < 1 then dx, dy = math.cos(e.turret or 0), math.sin(e.turret or 0) end
-  local range = w.range * (m.range or 1)
+  local g = TW.gun(e)
+  local range = g.range
   local L = e.clevel or 0
-  local dmg = w.damage * (1 + 0.06 * L) * (m.dmg or 1)
+  local dmg = g.damage * (1 + 0.06 * L)
   local life = range
   if w.burst then life = U.clamp(len, 60, range) end -- flak bursts at the aim point
-  local n = w.salvo or 1
+  local n = g.salvo
   for k = 1, n do
     -- (a salvo fans out a little)
     local a = n > 1 and (k - (n + 1) / 2) * (w.spread or 0) or 0
@@ -197,12 +216,12 @@ function TW.fire(world, e, ax, ay)
     local sx, sy = e.x + ddx * 14, e.y + ddy * 14
     world.projectiles[#world.projectiles + 1] = {
       aimed = true, x = sx, y = sy, sx = sx, sy = sy, tx = sx + ddx * life, ty = sy + ddy * life, dx = ddx, dy = ddy, left = life,
-      speed = w.speed * (1 - 0.04 * (k - 1)), damage = dmg, splash = math.max(w.splash, m.splash or 0), team = e.team,
+      speed = w.speed * (1 - 0.04 * (k - 1)), damage = dmg, splash = g.splash, team = e.team,
       weapon = w, tw = w, source = e, hits = w.targets, burst = w.burst,
       hitsAir = m.hitsAir, -- (Flak Mount: every gun hits aircraft too)
     }
   end
-  e.reload = w.reload / (m.rof or 1) / (1 + 0.04 * L)
+  e.reload = g.reload / (1 + 0.04 * L)
   e.turret = math.atan2(dy, dx)
   e.flash = 0.08
   if world.onFire then world.onFire(e, nil) end
@@ -390,10 +409,10 @@ function TW.updateCommander(world, e, dt)
       local dx, dy = mx, my
       if m < 0.2 then dx, dy = math.cos(e.angle or 0), math.sin(e.angle or 0) end
       dx, dy = U.norm(dx, dy)
-      tw.dashT, tw.dashX, tw.dashY = TW.DASH.time, dx, dy
-      tw.dashCd = TW.DASH.cooldown
+      tw.dashT, tw.dashX, tw.dashY = TW.DASH.time * (tw.dashLen or 1), dx, dy -- (Long Dash)
+      tw.dashCd = TW.DASH.cooldown * (tw.dashCdMul or 1) -- (Afterburner)
       tw.dashes = (tw.dashes or 0) + 1
-      e.dashInvuln = world.time + TW.DASH.invuln
+      e.dashInvuln = world.time + TW.DASH.invuln * (tw.dashLen or 1)
       world.effects[#world.effects + 1] = { kind = "ping", x = e.x, y = e.y, t = 0, life = 0.35, r = 0.6, g = 0.9, b = 1 }
     elseif m > 0.05 then
       local sp = world:speedOf(e) * TW.SPEED_MUL
@@ -573,7 +592,8 @@ function TW.botThink(world, e, dt)
       ctl.ax, ctl.ay = e.x + math.cos(e.angle or 0) * 100, e.y + math.sin(e.angle or 0) * 100
       return
     end
-    local w = TW.WEAPONS[ctl.weapon or tw.weapon]
+    local g = TW.gun(e, ctl.weapon or tw.weapon)
+    local w = g.w
     local d = U.dist(e.x, e.y, tgt.x, tgt.y)
     local vx, vy = 0, 0
     if tgt.twin then vx, vy = tgt.twin.vx, tgt.twin.vy
@@ -585,7 +605,7 @@ function TW.botThink(world, e, dt)
     local tt = d / w.speed * (0.45 + 0.055 * b.level) * (b.leadJ or 1)
     ctl.ax = tgt.x + vx * tt + b.errX
     ctl.ay = tgt.y + vy * tt + b.errY
-    ctl.fire = d <= w.range * 1.02 and not (w.targets.air and tgt.def.domain ~= "air") and not (w.targets.land and tgt.def.domain == "air")
+    ctl.fire = d <= g.range * 1.02 and not (w.targets.air and tgt.def.domain ~= "air") and not (w.targets.land and tgt.def.domain == "air")
   end
   b.t = b.t - dt
   if b.t > 0 then
@@ -736,11 +756,12 @@ function TW.botThink(world, e, dt)
   if b.retreat then
     b.mode, b.gx, b.gy = "retreat", b.rx, b.ry
   elseif tgt then
-    local w = TW.WEAPONS[ctl.weapon or tw.weapon]
+    local g = TW.gun(e, ctl.weapon or tw.weapon)
+    local w = g.w
     b.mode = "fight"
-    b.keep = w.range * ((tgt.def.building and tgt.def.weapon) and 0.95 or 0.75)
-    if tgt.key == "commander" and power(e) < power(tgt) then b.keep = w.range * 0.95 end
-    if danger > support then b.keep = w.range * 0.95 end
+    b.keep = g.range * ((tgt.def.building and tgt.def.weapon) and 0.95 or 0.75)
+    if tgt.key == "commander" and power(e) < power(tgt) then b.keep = g.range * 0.95 end
+    if danger > support then b.keep = g.range * 0.95 end
   else
     b.mode, b.gx, b.gy = "move", b.fx, b.fy
   end
@@ -1283,8 +1304,8 @@ function TW.playerInput(game, dt)
     if lm > 0 then mx, my = lx, ly; game.padAim = true end
     local rx, ry, rm = axis2(j, "rightx", "righty", 0.25)
     if rm > 0 then
-      local wpn = TW.WEAPONS[c.twin.weapon]
-      local reach = wpn.burst and (120 + rm * (wpn.range - 120)) or wpn.range * 0.8
+      local g = TW.gun(c)
+      local reach = g.w.burst and (120 + rm * (g.range - 120)) or g.range * 0.8
       local nx, ny = U.norm(rx, ry)
       ax, ay = c.x + nx * reach, c.y + ny * reach
       game.padAimX, game.padAimY = ax, ay
@@ -1466,16 +1487,17 @@ function TW.drawWorld(game)
   local wpn = TW.WEAPONS[c.twin.weapon]
   local col = wpn.col
   local dx, dy, len = U.norm(ctl.ax - c.x, ctl.ay - c.y)
-  local reach = math.min(len, wpn.range)
+  local g = TW.gun(c)
+  local reach = math.min(len, g.range)
   lg.setLineWidth(1.5 / game.cam.zoom)
   lg.setColor(col[1], col[2], col[3], 0.22)
   lg.line(c.x + dx * 18, c.y + dy * 18, c.x + dx * reach, c.y + dy * reach)
   -- range ring, faint
   lg.setColor(col[1], col[2], col[3], 0.07)
-  lg.circle("line", c.x, c.y, wpn.range)
+  lg.circle("line", c.x, c.y, g.range)
   -- reticle (flak: where it will burst)
   local rx, ry = ctl.ax, ctl.ay
-  if wpn.burst then rx, ry = c.x + dx * U.clamp(len, 60, wpn.range), c.y + dy * U.clamp(len, 60, wpn.range) end
+  if wpn.burst then rx, ry = c.x + dx * U.clamp(len, 60, g.range), c.y + dy * U.clamp(len, 60, g.range) end
   local ready = (c.reload or 0) <= 0
   lg.setColor(col[1], col[2], col[3], ready and 0.9 or 0.45)
   local r = wpn.burst and 14 or 9
@@ -1484,7 +1506,7 @@ function TW.drawWorld(game)
   lg.line(rx, ry - r - 5, rx, ry - r + 3); lg.line(rx, ry + r - 3, rx, ry + r + 5)
   if wpn.burst then
     lg.setColor(col[1], col[2], col[3], 0.15)
-    lg.circle("line", rx, ry, wpn.splash)
+    lg.circle("line", rx, ry, g.splash)
   end
   if c.twin.dashT and c.twin.dashT > 0 then
     lg.setColor(0.6, 0.9, 1, 0.35)
@@ -1993,9 +2015,14 @@ function TW.drawHUD(game, L)
     lg.print(wp.hotkey, bx + 8, by + 6)
     lg.setFont(font(13))
     lg.print(wp.name, bx + 8, by + 34)
+    if tw and tw.wl and (tw.wl[k] or 1) >= 2 then
+      lg.setFont(font(11))
+      lg.setColor(1, 0.85, 0.35, on and 1 or 0.6)
+      lg.print("Mk II", bx + bw - 8 - font(11):getWidth("Mk II"), by + 9)
+    end
     if on then
       local frac = 1
-      local full = wp.reload / ((c.mods and c.mods.rof) or 1)
+      local full = TW.gun(c, k).reload
       if (c.reload or 0) > 0 then frac = 1 - U.clamp(c.reload / math.max(full, TW.SWAP), 0, 1) end
       lg.setColor(col[1], col[2], col[3], 0.8)
       lg.rectangle("fill", bx + 6, by + bh - 9, (bw - 12) * frac, 4, 2)
@@ -2024,7 +2051,7 @@ function TW.drawHUD(game, L)
   end
   local dx = wx + gunW + gap
   local cd = tw and tw.dashCd or 0
-  tile(dx, "DASH", "Space", cd <= 0, cd <= 0 and "READY" or string.format("%.1fs", cd), 1 - cd / TW.DASH.cooldown, { 0.6, 0.9, 1 })
+  tile(dx, "DASH", "Space", cd <= 0, cd <= 0 and "READY" or string.format("%.1fs", cd), 1 - cd / (TW.DASH.cooldown * ((tw and tw.dashCdMul) or 1)), { 0.6, 0.9, 1 })
   local fx2 = dx + dashW + gap
   local fcd = tw and tw.fleeCd or 0
   tile(fx2, "FLEE", "F", fcd <= 0 and not (tw and tw.fleeT), (tw and tw.fleeT) and "JUMPING" or (fcd <= 0 and "READY" or string.format("%d:%02d", math.floor(fcd / 60), math.floor(fcd % 60))),

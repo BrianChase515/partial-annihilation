@@ -13,6 +13,13 @@ end
 
 local function script(minutes)
   frame()
+  -- (a mouse of its own: moving the real pointer only works while the window has focus, and
+  -- someone using the computer meanwhile would steer the test)
+  local mpos = { 400, 300 }
+  love.mouse.setPosition = function(x, y) mpos[1], mpos[2] = x, y end
+  love.mouse.getPosition = function() return mpos[1], mpos[2] end
+  love.mouse.getX = function() return mpos[1] end
+  love.mouse.getY = function() return mpos[2] end
   local Menu = require("src.menu")
   local menu = Menu.new()
   menu.mode = "twin"
@@ -195,6 +202,30 @@ local function script(minutes)
   local hp2 = c.hp
   w:detonate({ tx = c.x + 40, ty = c.y, src = nil })
   check("a nuke takes a quarter", math.abs((hp2 - c.hp) - c.maxhp * 0.25) < 30, string.format("%d -> %d", hp2, c.hp))
+  -- the cards: one for his guns or dash in every offer, none of the cut ones; Mk II and dash
+  -- cards change what they say
+  local CMD = require("src.commander")
+  local cut, own = false, 0
+  for _ = 1, 30 do
+    local off = CMD.offer(w.rngCmd, c)
+    if off[1] and off[1].twin then own = own + 1 end
+    for _, u in ipairs(off) do if CMD.TWIN_SKIP[u.key] then cut = true end end
+  end
+  check("every offer has a gun or dash card", own == 30, own .. "/30")
+  check("cut cards never offered", not cut)
+  local TWm = require("src.twin")
+  local d0, n0 = TWm.gun(c, "cannon").damage, TWm.gun(c, "rockets").salvo
+  CMD.byKey.cannon2.apply(w, c); CMD.byKey.rockets2.apply(w, c); CMD.byKey.dashcd.apply(w, c)
+  check("Cannon Mk II hits harder", TWm.gun(c, "cannon").damage > d0 * 1.3)
+  game:keypressed("r"); run(0.6)
+  c.reload = 0
+  local before = #w.projectiles
+  TWm.fire(w, c, c.x + 200, c.y)
+  check("Rockets Mk II fires four", #w.projectiles - before == 4 and n0 == 3, (#w.projectiles - before) .. " rockets")
+  c.twin.dashCd = 0
+  game:keypressed("space"); run(0.05)
+  check("Afterburner shortens the dash recharge", c.twin.dashCd < 2.2 and c.twin.dashCd > 1.5, string.format("%.2f s", c.twin.dashCd))
+  game:keypressed("q"); run(0.5)
   -- shots at him are aimed (non-homing): spawn an enemy tank beside him and let it shoot
   local en
   for t = 2, w.np do if w:hostile(t, 1) then en = t; break end end

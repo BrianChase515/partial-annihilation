@@ -896,7 +896,10 @@ function W:commanderXP(e, amount)
       -- every level past 5: another nuke for the stockpile
       e.nukes = (e.nukes or 0) + 1
       e.nukeReady = e.nukeReady or self.time
-      if self.onCommanderLevel then self.onCommanderLevel(e, nil) end
+      -- (Commander Wars: and another card - a Commander there gets few picks otherwise)
+      local offer = e.twin and CMD.offer(self.rngCmd, e) or nil
+      if offer and #offer > 0 then e.offers[#e.offers + 1] = offer else offer = nil end
+      if self.onCommanderLevel then self.onCommanderLevel(e, offer) end
     else
       local offer = CMD.offer(self.rngCmd, e)
       e.offers[#e.offers + 1] = offer

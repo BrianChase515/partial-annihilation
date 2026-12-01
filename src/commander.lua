@@ -54,34 +54,53 @@ C.upgrades = {
     apply = function(w, e) e.mods.salvage = 0.4 end },
   { key = "reinforce", name = "Reinforcements",     desc = "Four veteran tanks arrive at his side right now.",
     apply = function(w, e) w:reinforce(e) end },
+  -- Commander Wars only: his three guns one step up (Mk II is as far as they go), and his dash
+  { key = "cannon2", twin = true, name = "Cannon Mk II", desc = "Cannon: +40% damage, fires 20% faster, +15% range.",
+    apply = function(w, e) e.twin.wl = e.twin.wl or {}; e.twin.wl.cannon = 2 end },
+  { key = "flak2", twin = true, name = "Flak Mk II", desc = "Flak: +40% damage and bursts half again as wide.",
+    apply = function(w, e) e.twin.wl = e.twin.wl or {}; e.twin.wl.flak = 2 end },
+  { key = "rockets2", twin = true, name = "Rockets Mk II", desc = "Rockets: four to a salvo (was three), +15% damage, reloads 25% faster.",
+    apply = function(w, e) e.twin.wl = e.twin.wl or {}; e.twin.wl.rockets = 2 end },
+  { key = "dashcd", twin = true, name = "Afterburner", desc = "Dash recharges 40% faster.",
+    apply = function(w, e) e.twin.dashCdMul = 0.6 end },
+  { key = "dashlen", twin = true, name = "Long Dash", desc = "Dash carries him half again as far, and he's untouchable for longer.",
+    apply = function(w, e) e.twin.dashLen = 1.5 end },
 }
 C.byKey = {}
 for _, u in ipairs(C.upgrades) do C.byKey[u.key] = u end
 
 -- Commander Wars: he doesn't build, only his drop pod heals him and his side runs its own
 -- economy, so those cards aren't offered; others read (or work) a little differently there
-C.TWIN_SKIP = { engineer = true, nanolathe = true, regen = true, storage = true }
+-- (and the blanket damage cards give way to his guns' own Mk II cards)
+C.TWIN_SKIP = { engineer = true, nanolathe = true, regen = true, storage = true, salvage = true, cannon = true, loader = true }
 C.TWIN_DESC = {
-  cannon = "+60% damage with all three guns.",
-  loader = "All three guns fire 50% faster.",
   barrel = "+35% range with all three guns.",
   splash = "Cannon shells and rockets explode wider, hitting everything nearby.",
   flakmount = "Cannon and Rockets hit aircraft too.",
   recall = "Flee recharges twice as fast (1 minute) and the jump home is almost instant.",
-  salvage = "Anything he destroys refunds another 40% of its metal cost to your side.",
 }
 
--- Two random upgrades the Commander doesn't have yet
+-- Two random upgrades the Commander doesn't have yet (in Commander Wars: one for his guns or
+-- dash, one from the rest, so the few picks he gets always include a weapon choice)
 function C.offer(rng, e)
+  if e.twin then
+    local own, rest = {}, {}
+    for _, u in ipairs(C.upgrades) do
+      if not e.taken[u.key] and not C.TWIN_SKIP[u.key] then
+        local card = C.TWIN_DESC[u.key] and setmetatable({ desc = C.TWIN_DESC[u.key] }, { __index = u }) or u
+        if u.twin then own[#own + 1] = card else rest[#rest + 1] = card end
+      end
+    end
+    local out = {}
+    if #own > 0 then out[#out + 1] = table.remove(own, rng:random(#own)) end
+    local second = #rest > 0 and rest or own
+    if #second > 0 then out[#out + 1] = table.remove(second, rng:random(#second)) end
+    return out
+  end
   local pool = {}
   for _, u in ipairs(C.upgrades) do
-    if not e.taken[u.key] and not (e.twin and C.TWIN_SKIP[u.key]) then
-      if e.twin and C.TWIN_DESC[u.key] then
-        -- (the same card with this mode's wording)
-        pool[#pool + 1] = setmetatable({ desc = C.TWIN_DESC[u.key] }, { __index = u })
-      else
-        pool[#pool + 1] = u
-      end
+    if not e.taken[u.key] and not u.twin then
+      pool[#pool + 1] = u
     end
   end
   local out = {}

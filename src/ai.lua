@@ -273,6 +273,8 @@ function AI:pickUpgrade(c, offer)
     hull = 6, shield = 6, regen = 5, secondwind = 6, recall = 5, cannon = 5, loader = 5, barrel = 4,
     treads = 3, engineer = 3, nanolathe = 2, siphon = 4, storage = 1, flakmount = enemyAir > 2 and 7 or 1,
     splash = 4, eye = 1, healaura = 4, rally = army > 15 and 5 or 3, salvage = 3, reinforce = t < 600 and 6 or 4,
+    -- (Commander Wars: his guns and dash)
+    cannon2 = 6, rockets2 = 5, flak2 = enemyAir > 2 and 6 or 3, dashcd = 5, dashlen = 4,
   }
   local mul = {}
   if style == "aggressive" then
