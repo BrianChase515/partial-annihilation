@@ -669,6 +669,12 @@ function AI:production(tm)
       end
       if want then
         local ok, why = C.canOrder(w, self.team, want)
+        -- (down to the last few workers: keep a worker's price in hand - troops bought with the
+        -- last gold leave a hall that can never train another worker, and no income ever again)
+        if ok and not self.P.legacy and (self.workerCount or 99) < 6 and hall then
+          local g = C.price(w, self.team, want)
+          if tm.gold - g < (D.units[self.race.worker].cost.gold or 75) then ok, why = false, "Not enough gold (saving for workers)" end
+        end
         if ok then
           if self:queue(f, want) then f.aiWant = nil end
         elseif why and not why:match("^Not enough gold") and not why:match("^Not enough wood") then
@@ -794,12 +800,13 @@ function AI:army(tm)
     self.target = nil
     -- workers in the way of a raid our army can't stop in time step back behind the hall
     if not self.P.legacy then
-      local raid, guard = 0, 0
+      local raid, guard, heroRaid = 0, 0, 0
       local tx, ty = threat.x, threat.y
       w:query(tx, ty, 500, function(o)
         if o.alive and o.team and o.team > 0 and o.def.weapon and not o.def.building and not o.def.worker then
           local sv = o.hp * (o.def.weapon.damage / o.def.weapon.reload)
-          if w:hostile(o.team, self.team) then raid = raid + sv elseif o.team == self.team then guard = guard + sv end
+          if w:hostile(o.team, self.team) then raid = raid + sv; if o.key == "commander" then heroRaid = heroRaid + sv end
+          elseif o.team == self.team then guard = guard + sv end
         end
       end)
       local hall = self:hall()
@@ -822,8 +829,12 @@ function AI:army(tm)
         end
         -- (or the last ditch: the hall itself is under attack and the army is gone - whatever
         -- it costs, a base that falls loses the game anyway)
-        local winnable = wn >= 4 and guard + ws * (0.6 + 0.05 * self.level) > raid
-        local lastDitch = wn >= 1 and nd < 650 and self:armyFood() < 8
+        -- (a hero among the raiders counts three times over: his skills cut down a crowd of
+        -- workers at once, which plain health-times-damage doesn't see)
+        local winnable = wn >= 4 and guard + ws * (0.6 + 0.05 * self.level) > raid + heroRaid * 2
+        -- (but only with a real crowd to call: one fresh worker at a time walking out of the hall
+        -- into an army was the whole workforce fed away, and then no economy to come back with)
+        local lastDitch = wn >= 3 and nd < 650 and self:armyFood() < 8
         if (winnable or lastDitch) and not NOARMS then
           local n = C.toArms(w, near)
           Tel.note(w, "defend", self.team, string.format("To Arms! %d workers fight %s", n, winnable and "a raid at the hall" or "for the hall - last ditch"))
