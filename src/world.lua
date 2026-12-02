@@ -612,6 +612,7 @@ function W:commanderRegenUnderFire(e)
   if e.key ~= "commander" then return 0 end
   local tm = self.teams[e.team]
   local atBase = tm and tm.startX and U.dist2(e.x, e.y, tm.startX, tm.startY) < 450 * 450
+  if e.twin then atBase = TWIN.inTube(self, e) end
   local r = (e.mods and e.mods.regen) or 0
   if atBase then r = r + (e.def.regen or 0) + ((self.rtsTune and self.rtsTune.homeRegen) or 0) end
   return r, atBase
@@ -973,6 +974,8 @@ function W:killTime(e, margin)
 end
 
 function W:canNuke(e)
+  -- (Commander Wars: in the tube his weapons are powered down - nukes too)
+  if e and e.twin and e.twin.inTube then return false end
   return e and e.alive and (e.nukes or 0) > 0
 end
 
@@ -1983,6 +1986,8 @@ function W:updateUnit(e, dt)
     -- Regeneration upgrade works anywhere
     local tm = self.teams[e.team]
     local atBase = U.dist2(e.x, e.y, tm.startX or e.x, tm.startY or e.y) < 450 * 450
+    -- (Commander Wars: only inside the tube itself, not the base around it)
+    if e.twin then atBase = TWIN.inTube(self, e) end
     regen = (e.mods and e.mods.regen) or 0
     if atBase then regen = regen + e.def.regen + (self.time - (e.lastHit or -99) > 3 and e.maxhp * 0.03 or 0) end
     -- (Annihilation) at his drop pod he repairs a little even under fire

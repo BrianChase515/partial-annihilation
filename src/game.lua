@@ -151,6 +151,16 @@ function G.new(opts)
     end
     MUSIC.bump(1.2)
   end
+  -- Commander Wars: the tube repairs him but powers his weapons down - say so going in and out
+  world.onTube = function(e, inside)
+    if e.team ~= 1 then return end
+    if inside then
+      self:notice(e.hp < e.maxhp - 0.5 and "In the tube: repairing - weapons offline. Step out to fight, whole or not"
+        or "In the tube: weapons offline - step out to fight", 3)
+    else
+      self:notice("Out of the tube: weapons online", 1.5)
+    end
+  end
   world.onArmsOver = function(team, n)
     if team == 1 and n > 0 then self:notice(string.format("All clear: %d workers back to work", n), 2) end
   end

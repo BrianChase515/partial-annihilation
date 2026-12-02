@@ -67,7 +67,9 @@ TW.HELP = [[
 COMMANDER WARS  (prototype)
 
 You are the Commander. The computer runs the whole war around you - every base and army,
-yours included. Keep him alive: when he dies, your side loses. Only his drop pod repairs him.
+yours included. Keep him alive: when he dies, your side loses. Only the tube at his drop pod
+repairs him, and only while he's inside it - with his weapons powered down (guns and nukes).
+Step out, whole or not, and they power up again.
 
 MOVE AND SHOOT
   WASD or arrows   move              Mouse   aim         Left button (hold)   fire
@@ -124,6 +126,15 @@ end
 
 -- only the drop pod heals a Commander here: any health he gained since his last update that
 -- didn't come from a level-up (his max health changing) is taken back before the pod's own repair
+-- The tube: his recharge station at the drop pod, the only place he repairs. Inside it his weapons
+-- power down (guns, anti-air, nukes) - repairing costs him the fight; stepping out, whole or not,
+-- powers them up again. (The same 42 px the renderer lights the tube for)
+TW.TUBE_R = 42
+function TW.inTube(world, e)
+  local hx, hy = world:homeOf(e.team)
+  return hx and e.alive and U.dist2(e.x, e.y, hx, hy) < TW.TUBE_R * TW.TUBE_R or false
+end
+
 function TW.clampHeal(e)
   local tw = e.twin
   if tw.hpMark and e.maxhp == tw.markMax and e.hp > tw.hpMark then e.hp = tw.hpMark end
@@ -398,6 +409,10 @@ end
 function TW.updateCommander(world, e, dt)
   local tw = e.twin
   e.orders, e.chase = {}, nil -- (e.path stays: the bot keeps its route there)
+  -- in the tube or not (the bot reads this too); entering or leaving it is announced to his player
+  local wasIn = tw.inTube
+  tw.inTube = TW.inTube(world, e)
+  if wasIn ~= nil and wasIn ~= tw.inTube and world.onTube then world.onTube(e, tw.inTube) end
   if tw.bot then TW.botThink(world, e, dt) end
   local ctl = tw.ctl or {}
   tw.dashCd = math.max(0, tw.dashCd - dt)
@@ -461,7 +476,7 @@ function TW.updateCommander(world, e, dt)
   end
   if ctl.ax then
     e.turret = math.atan2(ctl.ay - e.y, ctl.ax - e.x)
-    if ctl.fire and e.reload <= 0 and not e.disarmed and not (tw.dashT and tw.dashT > 0) then
+    if ctl.fire and e.reload <= 0 and not e.disarmed and not tw.inTube and not (tw.dashT and tw.dashT > 0) then
       TW.fire(world, e, ctl.ax, ctl.ay)
     end
   end
@@ -508,8 +523,9 @@ end
 
 -- the next step along a real route to (gx, gy) (the world's own pathfinding, re-planned when the
 -- goal moves or every few seconds)
-local function navDir(world, e, b, gx, gy)
-  if U.dist2(e.x, e.y, gx, gy) < 50 * 50 then return 0, 0 end
+local function navDir(world, e, b, gx, gy, arrive)
+  arrive = arrive or 50
+  if U.dist2(e.x, e.y, gx, gy) < arrive * arrive then return 0, 0 end
   if not e.path or not e.destX or not b.navGX or U.dist2(b.navGX, b.navGY, gx, gy) > 110 * 110 or world.time > (b.navAt or 0) then
     e.path, e.destX, e.destY = nil, nil, nil
     world:setDest(e, gx, gy)
@@ -624,7 +640,10 @@ function TW.botThink(world, e, dt)
   local function steer()
     local mx, my = 0, 0
     if b.mode == "retreat" or b.mode == "move" then
-      mx, my = navDir(world, e, b, b.gx, b.gy)
+      -- (home means into the tube itself: that's the only place he repairs)
+      local hx, hy = world:homeOf(e.team)
+      local toTube = b.mode == "retreat" and hx and b.gx == hx and b.gy == hy
+      mx, my = navDir(world, e, b, b.gx, b.gy, toTube and 16 or 50)
       -- (retreating with an enemy close: keep a little sideways motion, harder to hit)
       if b.mode == "retreat" and b.tgt then
         local px, py = -my * b.strafe, mx * b.strafe
@@ -726,6 +745,9 @@ function TW.botThink(world, e, dt)
       elseif hpf > 0.6 then b.retreat = false end
     end
     if hpf > 0.92 then b.retreat = false end
+    -- in the tube his guns are dead: with enemies on top of him and some health back, he steps out
+    -- and fights rather than sit there taking it
+    if b.retreat and tw.inTube and danger > 0 and hpf > 0.45 and danger > support * 0.6 then b.retreat = false end
   end
   -- where to be (and the anchor his fights stay near): early on, at home; later a little behind his army, or where his player pinged
   b.frontT = (b.frontT or 0) - 1
@@ -2107,10 +2129,11 @@ function TW.drawHUD(game, L)
   lg.print(string.format("%d / %d", math.floor(math.max(0, c.hp)), c.maxhp), sx, y0 + 70)
   local status
   if not c.alive then status = "DESTROYED"
-  elseif c.healing and c.healing > 0 and c.hp < c.maxhp then status = "repairing at base"
+  elseif tw and tw.inTube and c.hp < c.maxhp - 0.5 then status = "repairing in the tube"
+  elseif tw and tw.inTube then status = "in the tube"
   elseif w.time - (c.lastHit or -99) < 1.2 then status = "UNDER FIRE" end
   if status then
-    local ok = status == "repairing at base"
+    local ok = status ~= "UNDER FIRE"
     lg.setColor(ok and 0.5 or 1, ok and 1 or 0.4, 0.35)
     lg.print(status, sx, y0 + 88)
   end
@@ -2184,6 +2207,18 @@ function TW.drawHUD(game, L)
     end
   end
   lg.setLineWidth(1)
+  -- in the tube: the guns are powered down - a band across them says so
+  if tw and tw.inTube then
+    local bx, bw = wx - 2, 3 * 96 - 2
+    lg.setColor(0.05, 0.06, 0.08, 0.72)
+    lg.rectangle("fill", bx, y0 + 24, bw, 64, 6)
+    lg.setFont(font(15))
+    lg.setColor(1, 0.55, 0.35)
+    lg.printf("OFFLINE - in the tube", bx, y0 + 36, bw, "center")
+    lg.setFont(font(11))
+    lg.setColor(0.85, 0.88, 0.92)
+    lg.printf("step out to power up", bx, y0 + 60, bw, "center")
+  end
   if tw then
     lg.setFont(font(11))
     lg.setColor(0.65, 0.72, 0.8)

@@ -2752,6 +2752,14 @@ local function script(mode, secs)
     game:centerOn(c.x, c.y)
     for _ = 1, 4 do game:update(1 / 30); frame() end
   end
+  -- PA_TUBE=1 (Commander Wars): the Commander back in his tube at 60% health - repairing, guns off
+  if os.getenv("PA_TUBE") and mode == "twin" then
+    local hx, hy = w:homeOf(c.team)
+    c.x, c.y, c.hp = hx, hy, c.maxhp * 0.6
+    c.twin.hpMark = c.hp
+    for _ = 1, 10 do c.x, c.y = hx, hy; game:update(1 / 30); frame() end
+    game:centerOn(c.x, c.y)
+  end
   if os.getenv("PA_WHEEL") then
     local W, H = love.graphics.getDimensions()
     if mode == "twin" then game.twinWheel = {} else game.pingWheel = { wx = c.x, wy = c.y } end
