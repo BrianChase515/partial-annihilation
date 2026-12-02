@@ -71,36 +71,36 @@ return function(D)
     cost = { gold = 385, wood = 205, food = 0, work = 1100 },
     desc = "Trains Peasants and takes in gold and wood. Upgrades to Keep (tier 2) and Castle (tier 3). Provides 12 food." })
   U.v_farm = building({ name = "Farm", short = "Fm", w = 2, h = 2, hp = 500, sight = 200, food = 6, armor = 0.8,
-    cost = { gold = 80, wood = 20, food = 0, work = 350 }, desc = "Provides 6 food (supply)." })
+    cost = { gold = 80, wood = 20, food = 0, work = 260 }, desc = "Provides 6 food (supply)." })
   U.v_barracks = building({ name = "Barracks", short = "Bk", w = 3, h = 3, hp = 1500, sight = 260, factory = true, buildPower = 10, armor = 0.8,
     builds = { "footman", "rifleman", "knight", "rv_defend", "rv_rifles", "rv_warhorse" },
-    cost = { gold = 160, wood = 50, food = 0, work = 600 },
+    cost = { gold = 160, wood = 50, food = 0, work = 450 },
     desc = "Trains Footmen and Riflemen, Knights with a Castle. Researches Defend, Long Rifles and Warhorse Training." })
   U.v_mill = building({ name = "Lumber Mill", short = "LM", w = 3, h = 3, hp = 1000, sight = 260, factory = true, buildPower = 10, armor = 0.8,
     dropoff = { wood = true }, builds = { "rv_lumber", "rv_masonry" },
-    cost = { gold = 120, wood = 0, food = 0, work = 500 },
+    cost = { gold = 120, wood = 0, food = 0, work = 420 },
     desc = "Takes in wood. Researches Improved Lumber Harvesting and Masonry (tougher buildings)." })
   U.v_forge = building({ name = "Blacksmith", short = "Bs", w = 3, h = 3, hp = 1200, sight = 260, factory = true, buildPower = 10, armor = 0.8,
     builds = { "r_weap1", "r_weap2", "r_weap3", "r_armor1", "r_armor2", "r_armor3" },
-    cost = { gold = 140, wood = 60, food = 0, work = 550 },
+    cost = { gold = 140, wood = 60, food = 0, work = 420 },
     desc = "Forges weapon and armor upgrades for all your units (three levels each)." })
   U.v_altar = building({ name = "Altar of Kings", short = "Al", w = 3, h = 3, hp = 1100, sight = 260, factory = true, buildPower = 10, armor = 0.8,
-    altar = true, builds = {}, cost = { gold = 180, wood = 50, food = 0, work = 600 },
+    altar = true, builds = {}, cost = { gold = 180, wood = 50, food = 0, work = 450 },
     desc = "Summons more heroes (up to 3). Fallen heroes rise here." })
   U.v_tower = building({ name = "Guard Tower", short = "GT", w = 2, h = 2, hp = 750, sight = 420, armor = 0.7,
     weapon = { damage = 24, range = 330, reload = 1.0, speed = 800, targets = ALL },
     cost = { gold = 110, wood = 80, food = 0, work = 450 }, desc = "Shoots ground and air." })
   U.v_sanctum = building({ name = "Arcane Sanctum", short = "Sa", w = 3, h = 3, hp = 1100, sight = 260, factory = true, buildPower = 10, armor = 0.8, tier = 2,
     builds = { "cleric", "magus", "rv_cleric", "rv_magus" },
-    cost = { gold = 150, wood = 140, food = 0, work = 650 },
+    cost = { gold = 150, wood = 140, food = 0, work = 500 },
     desc = "Trains Clerics and Magi. Researches their adept training. Needs a Keep." })
   U.v_workshop = building({ name = "Workshop", short = "Ws", w = 3, h = 3, hp = 1200, sight = 260, factory = true, buildPower = 10, armor = 0.8, tier = 2,
     builds = { "mortar", "rv_barrage" },
-    cost = { gold = 140, wood = 140, food = 0, work = 650 },
+    cost = { gold = 140, wood = 140, food = 0, work = 500 },
     desc = "Builds Mortar Teams and researches Barrage. Needs a Keep." })
   U.v_aviary = building({ name = "Gryphon Aviary", short = "Av", w = 3, h = 3, hp = 1200, sight = 260, factory = true, buildPower = 10, armor = 0.8, tier = 3,
     builds = { "gryphon", "rv_hammers" },
-    cost = { gold = 140, wood = 150, food = 0, work = 650 },
+    cost = { gold = 140, wood = 150, food = 0, work = 500 },
     desc = "Trains Gryphon Riders and researches Storm Hammers. Needs a Castle." })
 
   -- ================================================================== WARBAND (tribes, beasts, spirits)
@@ -151,34 +151,34 @@ return function(D)
     desc = "Trains Peons and takes in gold and wood. Upgrades to Stronghold (tier 2) and Fortress (tier 3). Provides 12 food." })
   U.w_burrow = building({ name = "Burrow", short = "Bw", w = 2, h = 2, hp = 650, sight = 300, food = 7, armor = 0.75,
     weapon = { damage = 7, range = 240, reload = 1.2, speed = 700, targets = ALL },
-    cost = { gold = 100, wood = 40, food = 0, work = 380 },
+    cost = { gold = 100, wood = 40, food = 0, work = 280 },
     desc = "Provides 7 food, and its defenders throw spears at anything close." })
   U.w_barracks = building({ name = "War Camp", short = "WC", w = 3, h = 3, hp = 1600, sight = 260, factory = true, buildPower = 10, armor = 0.8,
     builds = { "grunt", "headhunter", "demolisher", "rw_berserk", "rw_regen", "rw_oil" },
-    cost = { gold = 180, wood = 50, food = 0, work = 600 },
+    cost = { gold = 180, wood = 50, food = 0, work = 450 },
     desc = "Trains Grunts, Headhunters and (Stronghold) Demolishers. Researches Berserker Strength, Troll Regeneration, Burning Oil." })
   U.w_forge = building({ name = "War Mill", short = "WM", w = 3, h = 3, hp = 1200, sight = 260, factory = true, buildPower = 10, armor = 0.8,
     dropoff = { gold = true, wood = true },
     builds = { "r_weap1", "r_weap2", "r_weap3", "r_armor1", "r_armor2", "r_armor3", "rw_pillage", "rw_spikes" },
-    cost = { gold = 205, wood = 0, food = 0, work = 550 },
+    cost = { gold = 205, wood = 0, food = 0, work = 420 },
     desc = "Takes in gold and wood. Forges weapons and armor (three levels each), Pillage and Spiked Barricades." })
   U.w_altar = building({ name = "Altar of Storms", short = "Al", w = 3, h = 3, hp = 1100, sight = 260, factory = true, buildPower = 10, armor = 0.8,
-    altar = true, builds = {}, cost = { gold = 180, wood = 50, food = 0, work = 600 },
+    altar = true, builds = {}, cost = { gold = 180, wood = 50, food = 0, work = 450 },
     desc = "Summons more heroes (up to 3). Fallen heroes rise here." })
   U.w_tower = building({ name = "Watch Tower", short = "WT", w = 2, h = 2, hp = 700, sight = 420, armor = 0.7,
     weapon = { damage = 26, range = 320, reload = 1.0, speed = 800, targets = ALL },
     cost = { gold = 110, wood = 80, food = 0, work = 450 }, desc = "Shoots ground and air." })
   U.w_lodge = building({ name = "Spirit Lodge", short = "SL", w = 3, h = 3, hp = 1100, sight = 260, factory = true, buildPower = 10, armor = 0.8, tier = 2,
     builds = { "shaman", "mystic", "rw_shaman", "rw_mystic" },
-    cost = { gold = 150, wood = 150, food = 0, work = 650 },
+    cost = { gold = 150, wood = 150, food = 0, work = 500 },
     desc = "Trains Shamans and Mystics and their adept training. Needs a Stronghold." })
   U.w_beastiary = building({ name = "Beastiary", short = "Be", w = 3, h = 3, hp = 1200, sight = 260, factory = true, buildPower = 10, armor = 0.8, tier = 2,
     builds = { "raider", "wyvern", "rw_ensnare", "rw_venom" },
-    cost = { gold = 145, wood = 140, food = 0, work = 650 },
+    cost = { gold = 145, wood = 140, food = 0, work = 500 },
     desc = "Trains Raiders and (Fortress) Wyvern Riders. Researches Ensnare and Envenomed Spears. Needs a Stronghold." })
   U.w_totem = building({ name = "Bull Totem", short = "BT", w = 3, h = 3, hp = 1300, sight = 260, factory = true, buildPower = 10, armor = 0.8, tier = 3,
     builds = { "ironhide", "rw_pulverize" },
-    cost = { gold = 135, wood = 155, food = 0, work = 650 },
+    cost = { gold = 135, wood = 155, food = 0, work = 500 },
     desc = "Trains Ironhides and researches Pulverize. Needs a Fortress." })
 
   U.peasant.builds = { "v_farm", "v_barracks", "v_mill", "v_forge", "v_altar", "v_tower", "v_sanctum", "v_workshop", "v_aviary", "v_hall" }
