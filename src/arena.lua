@@ -205,7 +205,10 @@ local function summon(w, owner, key, n, dur, level, opts)
     u.follow = not opts.stay
     u.summon = true
     if dur then u.doom = w.time + dur end
-    if level and level > 0 then A.setLevel(u, math.min(5, level)) end
+    -- (Commander Craft: only heroes level - summons never get veterancy)
+    if level and level > 0 and not w.craft then A.setLevel(u, math.min(5, level)) end
+    -- (Commander Craft: summons guard their hero - stay with him, fight what comes near him)
+    if w.craft and u.follow then w:issue(u, { type = "guard", target = owner }) end
     local mm = owner.mods and owner.mods.minionMul
     if mm and (key == "drone" or key == "wolf" or key == "ghoul" or key == "gargantuan") then u.maxhp = math.floor(u.maxhp * mm); u.hp = u.maxhp; u.dmgMul = mm end
     out[#out + 1] = u
@@ -1464,6 +1467,9 @@ function A.tickHeroes(w, dt, st)
         local o = e.owner
         if not o.alive then
           -- owner died: summons with a timer fade away; the rest stand guard
+        elseif w.craft then
+          -- (Commander Craft: back to guarding the hero once an order the player gave is done)
+          if #e.orders == 0 then w:issue(e, { type = "guard", target = o }) end
         elseif U.dist(e.x, e.y, o.x, o.y) > 200 and not (e.chase and e.chase.alive) then
           local a = (e.id % 6) / 6 * math.pi * 2
           w:issue(e, { type = "amove", x = o.x + math.cos(a) * 70, y = o.y + math.sin(a) * 70, arrive = 40 })

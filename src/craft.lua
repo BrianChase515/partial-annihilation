@@ -386,9 +386,9 @@ end
 -- a hero that appeared inside its building walks out: to the rally point if there is one, else
 -- to the nearest open tile in front of it (not a tree, not another building)
 -- the Reclaimer is a summoner whose drones come from wrecks - and a fresh camp has none, so on
--- his own he was the weakest hero at every level. In Craft he walks out with two drones (topped
--- up to two whenever he rises again), as Warcraft's summoners have their summons from level 1
-C.RECLAIMER_DRONES = tonumber(os.getenv("PA_RECLDRONES") or 2)
+-- his own he was the weakest hero at every level. In Craft he walks out with one drone (topped
+-- up to one whenever he rises again), as Warcraft's summoners have their summons from level 1
+C.RECLAIMER_DRONES = tonumber(os.getenv("PA_RECLDRONES") or 1)
 function C.heroKit(w, c)
   if not (c and c.alive and c.class == "reclaimer") then return end
   local have = 0
