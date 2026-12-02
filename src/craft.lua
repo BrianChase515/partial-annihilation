@@ -564,10 +564,21 @@ function C.minersOn(w, team, m)
 end
 
 -- the nearest mine with room for one more of this side's workers (within maxD)
+-- (only mines with one of the side's finished halls beside them: a worker sent on its own to an
+-- empty expansion walks every load of gold home across the map - computer sides parked their
+-- overflow there and left nobody on wood. Pick such a mine yourself and they go)
+C.MINE_HALL_R = 650
+function C.hallServes(w, team, m)
+  for _, e in ipairs(w.entities) do
+    if e.alive and e.team == team and e.def.hall and e.built >= 1 and U.dist(e.x, e.y, m.x, m.y) <= C.MINE_HALL_R then return true end
+  end
+  return false
+end
+
 function C.mineWithRoom(w, team, x, y, maxD, skip)
   local best, bd
   for _, m in ipairs(w.craft.mines) do
-    if m ~= skip and m.alive and m.gold > 0 and C.minersOn(w, team, m) < C.MINE_CAP then
+    if m ~= skip and m.alive and m.gold > 0 and C.minersOn(w, team, m) < C.MINE_CAP and C.hallServes(w, team, m) then
       local d = U.dist(x, y, m.x, m.y)
       if d <= (maxD or 1e9) and (not bd or d < bd) then best, bd = m, d end
     end
