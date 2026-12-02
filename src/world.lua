@@ -1832,6 +1832,7 @@ end
 -- people's units always do.
 
 local KITE_ORDERS = { amove = true, patrol = true, attack = true, guard = true }
+local CRAFT_KITE_ORDERS = { amove = true, patrol = true }
 
 function W:setKiteSkill(team, level)
   self.kiteSkill = self.kiteSkill or {}
@@ -1845,6 +1846,10 @@ function W:canKite(e, o)
   local m = self:modsOf(e)
   if m.melee or e.def.melee then return false end
   if o and not KITE_ORDERS[o.type] then return false end
+  -- Commander Craft: only on attack-move or patrol. A right-click attack or an idle unit stands
+  -- and trades: backing off from a creep camp dragged it onto your base, and the creeps there
+  -- are as fast as you anyway. Your own A-click (and the computer's armies) still kite
+  if self.craft and not (o and CRAFT_KITE_ORDERS[o.type]) then return false end
   if self.noKite then return false end
   return true
 end

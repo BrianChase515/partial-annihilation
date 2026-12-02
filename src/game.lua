@@ -2148,8 +2148,11 @@ function G:mousereleased(x, y, button)
   local hasCombat = false
   for _, e in ipairs(units) do
     local constructor = e.def.builds and not e.def.factory and e.key ~= "commander"
+    -- (Commander Craft: workers stay out of a box with a hero or troops in it - unless they've
+    -- answered To Arms, when they fight with the rest)
+    if world.craft then constructor = e.def.worker and not e.militia end
     if not constructor then fighters[#fighters + 1] = e end
-    if not constructor and e.key ~= "commander" then hasCombat = true end
+    if not constructor and (e.key ~= "commander" or world.craft) then hasCombat = true end
   end
   if hasCombat then units = fighters end
   if #units > 0 then self:select(units, shift)
