@@ -29,19 +29,21 @@ TW.WEAPONS = {
     targets = { land = true, sea = true }, cmdMul = 1.3, lightMul = 1.3, bldMul = 0.5, heavyMul = 0.75, col = { 1, 0.85, 0.4 },
     mk2 = { dmg = 1.4, rof = 1.2, range = 1.15 },
     desc = "Rapid and accurate. Use on Commanders and light, fast units; weak on buildings and armour.",
+    descMk2 = "Mk II: +40% damage, fires 20% faster, reaches 15% further. Use on Commanders and light, fast units; weak on buildings and armour.",
   },
   flak = {
     key = "flak", name = "Flak", hotkey = "E", damage = 40, reload = 0.3, speed = 950, range = 440, splash = 55, burst = true,
     targets = { air = true }, col = { 0.55, 0.9, 1 },
     mk2 = { dmg = 1.4, splash = 1.5 }, -- (and its bursts shoot down enemy shells and shots: see intercept())
     desc = "Bursts at the cursor. Use on aircraft; it does nothing to the ground.",
-    descMk2 = "Bursts at the cursor: aircraft, and the shells, bombs and rockets coming at you - burst them in the air.",
+    descMk2 = "Mk II: +40% damage, bursts half again as wide, and they shoot down the shells, bombs and rockets coming at you. Use on aircraft.",
   },
   rockets = {
     key = "rockets", name = "Rockets", hotkey = "R", damage = 46, salvo = 3, spread = 0.11, reload = 1.7, speed = 390, range = 330, splash = 50,
     targets = { land = true, sea = true }, bldMul = 2.5, heavyMul = 1.5, cmdMul = 0.8, lightMul = 0.4, col = { 1, 0.5, 0.3 },
     mk2 = { dmg = 1.15, rof = 1.25, salvo = 4 },
     desc = "A slow three-rocket salvo. Use on buildings, tanks and ships; light units slip it.",
+    descMk2 = "Mk II: a four-rocket salvo (was three), +15% damage, reloads 25% faster. Use on buildings, tanks and ships; light units slip it.",
   },
 }
 for _, w in pairs(TW.WEAPONS) do w.minRange = 0 end
@@ -78,7 +80,8 @@ MOVE AND SHOOT
 THREE GUNS
   Q  Cannon    rapid, accurate: Commanders and light, fast units. Weak on buildings and armour
   E  Flak      bursts at the cursor: aircraft only
-  R  Rockets   slow three-rocket salvo: buildings, tanks and ships. Light units slip it
+  R  Rockets   slow three-rocket salvo (four at Mk II): buildings, tanks and ships. Light units slip it
+  Each gun's Mk II card (from level-up offers) improves it; the gun's description says how
 
 YOUR ARMY (over the radio - a few miss the call, some finish their fight first)
   Who hears:  1-4 a group,  ` all groups (or the ALL switch on the army panel, top left)
@@ -2152,10 +2155,15 @@ function TW.drawHUD(game, L)
     local wp = TW.WEAPONS[k]
     local bx, by, bw, bh = wx + (i - 1) * 96, y0 + 24, 90, 64
     local on = tw and tw.weapon == k
-    lg.setColor(on and 0.14 or 0.08, on and 0.17 or 0.1, on and 0.22 or 0.13, 0.95)
+    -- (in hand: lit, bold border. Ready to switch to: the gun's own colour, lighter and thinner -
+    -- never the grey of something locked, like a nuke before level 5)
+    local locked = tw and tw.lockedGuns and tw.lockedGuns[k]
+    lg.setColor(on and 0.14 or 0.11, on and 0.17 or 0.13, on and 0.22 or 0.17, 0.95)
     lg.rectangle("fill", bx, by, bw, bh, 6)
     local col = wp.col
-    lg.setColor(col[1], col[2], col[3], on and 1 or 0.35)
+    if locked then lg.setColor(0.45, 0.47, 0.5, 0.6)
+    elseif on then lg.setColor(col[1], col[2], col[3], 1)
+    else lg.setColor(0.55 + col[1] * 0.45, 0.55 + col[2] * 0.45, 0.55 + col[3] * 0.45, 0.8) end
     lg.setLineWidth(on and 2 or 1)
     lg.rectangle("line", bx, by, bw, bh, 6)
     lg.setFont(font(18))
@@ -2214,11 +2222,49 @@ function TW.drawHUD(game, L)
     nlabel, nfrac = "Lv " .. ((c.clevel or 0) + 1), R.cmdXP and select(1, R.cmdXP(c)) or 0
   end
   if nx + nukeW <= W - 8 then tile(nx, "NUKE", "N", n > 0, nlabel, nfrac, { 1, 0.4, 0.25 }) end
-  -- help line
-  lg.setFont(font(11))
-  lg.setColor(0.5, 0.56, 0.64)
-  local help = "WASD move · mouse aim, left button fire · Q/E/R guns · Space dash · F flee home · right button look ahead · Alt ping · hold Tab: orders · 1-4 5 6 ` who hears · G guard me · H defend base · N nuke · Z/X upgrades · F1 help"
-  lg.printf(help, x0, L.panelY + UI.PANEL_H - 18, W - x0 - 12, "center")
+  -- the keys not already on a tile above (guns, dash, flee and nuke show theirs): a compact keycap
+  -- panel to the right. A gamepad shows its own hint bar instead (src/pad.lua)
+  if not require("src.pad").active then
+    local px = math.min(nx + nukeW + gap, W)
+    local avail = W - 10 - px
+    local function keycap(k, label, kx, ky)
+      lg.setFont(font(10))
+      local kw = font(10):getWidth(k) + 10
+      lg.setColor(0.24, 0.28, 0.34)
+      lg.rectangle("fill", kx, ky, kw, 16, 3)
+      lg.setColor(0.42, 0.48, 0.56)
+      lg.rectangle("line", kx + 0.5, ky + 0.5, kw - 1, 15, 3)
+      lg.setColor(0.95, 0.97, 1)
+      lg.print(k, kx + 5, ky + 2)
+      lg.setFont(font(11))
+      lg.setColor(0.68, 0.74, 0.82)
+      lg.print(label, kx + kw + 6, ky + 1)
+    end
+    if avail >= 130 then
+      -- (most needed first: the army keys are the ones nobody remembers. F1 always closes the list;
+      -- WASD and the mouse go only when there's room - they're the obvious ones)
+      local hints = { { "Alt", "ping" }, { "Tab", "orders" }, { "G", "guard me" }, { "H", "guard base" }, { "1-4", "groups" },
+        { "RMB", "look ahead" }, { "Z X", "upgrades" }, { "WASD", "move" }, { "Mouse", "aim + fire" } }
+      local wmax = 0
+      for _, h in ipairs(hints) do wmax = math.max(wmax, font(10):getWidth(h[1]) + 16 + font(11):getWidth(h[2])) end
+      wmax = math.max(wmax, font(10):getWidth("F1") + 16 + font(11):getWidth("all controls"))
+      local rowH = 19
+      local rows = math.max(1, math.floor((L.panelY + UI.PANEL_H - 8 - (y0 + 26)) / rowH))
+      local cols = (wmax * 2 + 14 <= avail) and 2 or 1
+      local slots = rows * cols - 1 -- (one for F1)
+      lg.setFont(font(13))
+      lg.setColor(0.6, 0.66, 0.74)
+      lg.print("KEYS", px, y0 + 4)
+      local shown = math.min(#hints, slots)
+      for i = 1, shown + 1 do
+        local h = i <= shown and hints[i] or { "F1", "all controls" }
+        local col, row = math.floor((i - 1) / rows), (i - 1) % rows
+        keycap(h[1], h[2], px + col * (wmax + 14), y0 + 26 + row * rowH)
+      end
+    elseif avail >= 100 then
+      keycap("F1", "controls", px, y0 + 26)
+    end
+  end
 end
 
 return TW

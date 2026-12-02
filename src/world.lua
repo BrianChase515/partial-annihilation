@@ -32,6 +32,7 @@ function W.new(opts)
     -- Annihilation: a Power Core node in the middle that everyone will fight over
     if not opts.coh and not (opts.mods and opts.mods.squads) then
       self.map:placeCoreNode()
+      if not os.getenv("PA_NOCORECARVE") then self.map:ensureCoreAccess() end -- (at least two open ways in from every base; the env switch is for tests)
       -- Annihilation's own toughness (D.RTS_TUNE; Commander of Heroes keeps the plain numbers).
       -- PA_TUNE="unithp=1.3,bldhp=1.5,cmdhp=1.2" overrides it for balance experiments
       self.rtsTune = {}

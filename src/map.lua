@@ -1422,6 +1422,99 @@ function M:terrainCPU(P, tiles)
   return id
 end
 
+-- How many separate ways in a land unit from base site s has to the Power Core: the ring of tiles
+-- CORE_RING steps out from the core's 2x2 patch, walked in order around it; every unbroken stretch
+-- of it that s can walk to (and that leads on in to the core) is one opening.
+-- (several rings, 1 to 9 tiles out - right beside it is where builders stand - and the tightest counts: mountains can close off a whole basin
+-- around the core with one pass some way out, while the ground right by the core is wide open)
+M.CORE_RINGS = { 1, 2, 3, 5, 7, 9 }
+function M:coreRing(r)
+  local n = self.coreNode
+  if not n then return {} end
+  local x0, y0, x1, y1 = n.x - r, n.y - r, n.x + 1 + r, n.y + 1 + r
+  local ring = {}
+  for x = x0, x1 do ring[#ring + 1] = { x, y0 } end
+  for y = y0 + 1, y1 do ring[#ring + 1] = { x1, y } end
+  for x = x1 - 1, x0, -1 do ring[#ring + 1] = { x, y1 } end
+  for y = y1 - 1, y0 + 1, -1 do ring[#ring + 1] = { x0, y } end
+  return ring
+end
+
+function M:coreOpenings(s)
+  local n = self.coreNode
+  if not n then return 0 end
+  local seen = self:landFloodFrom(s.x, s.y)
+  if not seen[n.y * self.w + n.x] then return 0 end -- (can't reach the core at all)
+  local best = math.huge
+  for _, r in ipairs(M.CORE_RINGS) do best = math.min(best, self:ringOpenings(seen, r)) end
+  return best
+end
+
+function M:ringOpenings(seen, r)
+  local ring = self:coreRing(r)
+  local open = {}
+  for i, p in ipairs(ring) do open[i] = self:inBounds(p[1], p[2]) and seen[p[2] * self.w + p[1]] or false end
+  -- count stretches of open tiles around the (circular) ring; a stretch as wide as a whole side of
+  -- the ring is more than one way in (a builder can't be stuck behind a gap that wide), so each
+  -- full side's width of it counts once more
+  local side = 2 * r + 2
+  local first
+  for i = 1, #ring do if not open[i] then first = i; break end end
+  if not first then return 4 end -- (open on every side)
+  local ways, len = 0, 0
+  for k = 1, #ring do
+    local i = (first + k - 1) % #ring + 1
+    if open[i] then len = len + 1 end
+    if (not open[i] or k == #ring) and len > 0 then
+      ways = ways + 1 + math.floor(len / side)
+      len = 0
+    end
+  end
+  return ways
+end
+
+-- Every base site must reach the core by at least two separate ways in (mountains used to wall it
+-- in, leaving builders stuck trying to reach it). When one can't, carve 3-wide land corridors out
+-- from the core - north, south, east and west, copied to every symmetric position so the map stays
+-- fair - each until it joins land a base can already walk.
+function M:ensureCoreAccess()
+  local n = self.coreNode
+  if not n then return 0 end
+  local function worst()
+    local m = math.huge
+    for _, s in ipairs(self.starts) do m = math.min(m, self:coreOpenings(s)) end
+    return m
+  end
+  if worst() >= 2 then return 0 end
+  local w, h = self.w, self.h
+  local reach = self:landFloodFrom(self.starts[1].x, self.starts[1].y)
+  local carved = 0
+  local cx, cy = n.x + 0.5, n.y + 0.5
+  for _, d in ipairs({ { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } }) do
+    local joined = 0
+    for step = 1, math.max(w, h) do
+      local px, py = math.floor(cx + d[1] * step), math.floor(cy + d[2] * step)
+      if not self:inBounds(px, py) or px < 2 or py < 2 or px > w - 3 or py > h - 3 then break end
+      for k = -1, 1 do
+        local tx, ty = px + (d[2] ~= 0 and k or 0), py + (d[1] ~= 0 and k or 0)
+        for _, f in ipairs(self.syms) do
+          local sx, sy = f(tx, ty)
+          if self:inBounds(sx, sy) then
+            local i = sy * w + sx
+            local t = self.terrain[i]
+            if t ~= M.LAND and t ~= M.HILL then self.terrain[i] = M.LAND; carved = carved + 1 end
+          end
+        end
+      end
+      -- (well past the core's ring and on land the bases already walk: this corridor is joined)
+      if step > M.CORE_RINGS[#M.CORE_RINGS] + 1 and reach[py * w + px] then joined = joined + 1 end
+      if joined >= 3 then break end
+    end
+  end
+  if carved > 0 then self:labelComponents() end
+  return carved
+end
+
 -- the Power Core node: a 2x2 patch of open land as near the middle as possible (clear of deposits)
 function M:placeCoreNode()
   local cx, cy = math.floor(self.w / 2) - 1, math.floor(self.h / 2) - 1

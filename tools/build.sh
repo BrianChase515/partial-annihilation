@@ -5,6 +5,10 @@ if [ "$(cat VERSION)" != "$(sed -n 's/^D.VERSION = "\([^"]*\)".*/\1/p' src/defs.
   echo "VERSION and src/defs.lua D.VERSION differ - bump both"; exit 1
 fi
 rm -f PartialAnnihilation.love
+# (zip follows symlinks: a stray link inside src or assets - say src/src pointing back at src -
+# ships a second copy of everything, as 0.29.3-0.29.21 did. Refuse to build with one)
+LINKS=$(find src assets -type l)
+if [ -n "$LINKS" ]; then echo "Symlinks inside src/assets - remove them first:"; echo "$LINKS"; exit 1; fi
 zip -9 -r -q PartialAnnihilation.love main.lua conf.lua src assets
 mkdir -p dist && cp PartialAnnihilation.love dist/PartialAnnihilation.love
 # the browser build (docs/, served by GitHub Pages) loads the same file as game.data; its loader

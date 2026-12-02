@@ -263,6 +263,11 @@ function love.load(args)
       smoke.start(function(opts) startGame(opts) return game end, args[i + 1] or "rts")
       return
     end
+    if a == "--maptest" then
+      if os.getenv("PA_SEEDS") then require("tools.maptest").detail() else require("tools.maptest").run(args[i + 1], args[i + 2]) end
+      io.stdout:flush()
+      os.exit(0)
+    end
     if a == "--battlesim" then
       smoke = require("tools.battlesim")
       menu = Menu.new()
