@@ -2282,7 +2282,14 @@ local function script(mode, secs)
   end
   if mode == "arena" then opts.mode = "arena"; opts.players[1].class = os.getenv("PA_CLASS") or "ranger" end
   -- PA_WHEEL=1: Commander Wars ("twin") or the Arena with its order / callout wheel open
-  if mode == "twin" then opts.twin, opts.aiV2 = true, true; opts.players = { { ally = 1, level = 5 }, { ally = 2, level = 5 } } end
+  if mode == "twin" then
+    opts.twin, opts.aiV2 = true, true
+    -- (PA_NP=3 or 4: a free-for-all with that many sides)
+    local np = tonumber(os.getenv("PA_NP") or 2)
+    opts.players = {}
+    for i = 1, np do opts.players[i] = { ally = i, level = 5 } end
+    if np > 2 then opts.size = 112 end
+  end
   if mode == "arena" and os.getenv("PA_FIVE") then
     opts.size, opts.template = 112, "battlefield"
     opts.players = {}
@@ -2752,6 +2759,72 @@ local function script(mode, secs)
     game:centerOn(c.x, c.y)
     for _ = 1, 4 do game:update(1 / 30); frame() end
   end
+  -- PA_ATTACKTEAM=<t> (Commander Wars free-for-all): every group told to attack side t from the
+  -- wheel; a minute and a half later, how far the army is from each enemy base
+  if os.getenv("PA_ATTACKTEAM") and mode == "twin" then
+    local TWN = require("src.twin")
+    local tt = tonumber(os.getenv("PA_ATTACKTEAM"))
+    game.twinSel = "all"
+    TWN.setDoctrine(game, "attack", tt ~= 0 and tt or nil)
+    for _ = 1, 30 * 30 do game:update(1 / 30) end
+    -- where the units that took the order are headed: nearer which enemy's base
+    local toward, total = {}, 0
+    for _, u in ipairs(w.entities) do
+      local o = u.alive and u.team == 1 and u.twinDoc == "attack" and u.orders[1]
+      if o and o.x then
+        total = total + 1
+        local best, bd
+        for t = 2, w.np do
+          local d = U.dist(o.x, o.y, w.teams[t].startX, w.teams[t].startY)
+          if not bd or d < bd then best, bd = t, d end
+        end
+        toward[best] = (toward[best] or 0) + 1
+      end
+    end
+    local parts = {}
+    for t = 2, w.np do parts[#parts + 1] = string.format("%d toward %s", toward[t] or 0, D.teamName[t]) end
+    print(string.format("ATTACKORDERS %s: of %d units on the order, %s", tt ~= 0 and D.teamName[tt] or "nearest", total, table.concat(parts, ", ")))
+    for _ = 1, 30 * 60 do game:update(1 / 30) end
+    local out = {}
+    for t = 2, w.np do
+      local sx, sy = w.teams[t].startX, w.teams[t].startY
+      local s, n = 0, 0
+      for _, u in ipairs(w.entities) do
+        if u.alive and u.team == 1 and u.twinGroup and u.def.weapon and u.def.domain == "land" then s = s + U.dist(u.x, u.y, sx, sy); n = n + 1 end
+      end
+      out[#out + 1] = string.format("%s base: %d px away on average", D.teamName[t], n > 0 and s / n or -1)
+    end
+    print("ATTACKTEAM " .. (tt ~= 0 and D.teamName[tt] or "nearest") .. " | " .. table.concat(out, " | "))
+  end
+  -- PA_TUBEPUSH=1 (Commander Wars): the Commander in his tube while a column of his own tanks is
+  -- ordered straight through it - he must stay in, and they must get through
+  if os.getenv("PA_TUBEPUSH") and mode == "twin" then
+    local hx, hy = w:homeOf(c.team)
+    c.x, c.y, c.hp = hx, hy, c.maxhp * 0.6
+    c.twin.hpMark = c.hp
+    -- (nobody steering him: only being shoved could move him. PA_NOFIX=1 shows the old behaviour)
+    c.twin.bot = nil
+    c.twin.ctl = {}
+    TUBE_NOFIX = os.getenv("PA_NOFIX") and true or nil
+    local tanks = {}
+    local NT, SECS = tonumber(os.getenv("PA_TANKS") or 14), tonumber(os.getenv("PA_SECS") or 12)
+    for i = 1, NT do
+      local t = w:spawn("tank", c.team, hx - 260 + (i % 3) * 20, hy - 60 + math.floor(i / 3) * 20, 1)
+      w:issue(t, { type = "move", x = hx + 300, y = hy + 10 })
+      tanks[#tanks + 1] = t
+    end
+    local maxOff = 0
+    for _ = 1, 30 * SECS do
+      c.twin.ctl = {}
+      game:update(1 / 30)
+      maxOff = math.max(maxOff, U.dist(c.x, c.y, hx, hy))
+    end
+    local through = 0
+    for _, t in ipairs(tanks) do if t.alive and t.x > hx + 150 then through = through + 1 end end
+    print(string.format("TUBEPUSH commander moved up to %.0f px from the tube centre (tube radius %d), still in: %s; tanks through: %d of %d",
+      maxOff, require("src.twin").TUBE_R, tostring(c.twin.inTube), through, #tanks))
+    frame()
+  end
   -- PA_TUBE=1 (Commander Wars): the Commander back in his tube at 60% health - repairing, guns off
   if os.getenv("PA_TUBE") and mode == "twin" then
     local hx, hy = w:homeOf(c.team)
@@ -2762,7 +2835,19 @@ local function script(mode, secs)
   end
   if os.getenv("PA_WHEEL") then
     local W, H = love.graphics.getDimensions()
-    if mode == "twin" then game.twinWheel = {} else game.pingWheel = { wx = c.x, wy = c.y } end
+    if mode == "twin" then
+      game.twinWheel = {}
+      -- (PA_WHEEL=2: the second ring - "Attack: which enemy?" - as letting go on Attack opens it)
+      if os.getenv("PA_WHEEL") == "2" then
+        local TWN = require("src.twin")
+        local opts = { { name = "Nearest", sub = "whoever is closest" } }
+        for _, t in ipairs(TWN.liveEnemies(w, 1)) do
+          local ec = w.teams[t].commander
+          opts[#opts + 1] = { team = t, name = D.teamName[t], sub = (ec and ec.alive) and ("Commander level " .. (ec.clevel or 0)) or "Commander down" }
+        end
+        game.twinWheel = { key = "attack", opts = opts, openedAt = 0 }
+      end
+    else game.pingWheel = { wx = c.x, wy = c.y } end
     love.mouse.setPosition(W / 2 + 120, H / 2 - 40 - 60)
   end
   pending = "uishot_" .. mode .. ".png"

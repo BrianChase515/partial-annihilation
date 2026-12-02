@@ -868,7 +868,9 @@ function W:separate(dt)
           end
         end
       end)
-      if px ~= 0 or py ~= 0 then
+      -- (Commander Wars: a Commander repairing in his tube isn't shoved out of it by units passing -
+      -- they're pushed round him instead. Nothing else about movement or paths changes)
+      if (px ~= 0 or py ~= 0) and not (e.twin and e.twin.inTube and not TUBE_NOFIX) then
         local k = (air and 60 or 90) * dt
         self:tryMove(e, px * k, py * k)
       end
