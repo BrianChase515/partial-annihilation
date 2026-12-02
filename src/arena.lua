@@ -84,7 +84,8 @@ local function friends(w, src, x, y, r)
   return out
 end
 
-local function skillDmg(c, base) return base * ((c.mods and c.mods.skillDmg) or 1) * (1 + 0.06 * ((c.clevel or 1) - 1)) end
+-- (c.skillTune: a mode's own dial on the skill being cast - Commander Craft sets it per skill)
+local function skillDmg(c, base) return base * ((c.mods and c.mods.skillDmg) or 1) * (c.skillTune or 1) * (1 + 0.06 * ((c.clevel or 1) - 1)) end
 
 -- damage that respects structure protection; buildings take a fraction
 local function hit(w, src, o, dmg, bldMul)
@@ -211,6 +212,8 @@ local function summon(w, owner, key, n, dur, level, opts)
   end
   return out
 end
+
+A.summon = summon
 
 local function countOwned(w, owner, key)
   local n = 0
@@ -1231,6 +1234,7 @@ function A.useSkill(w, c, slot, tx, ty)
       tx, ty = c.x + dx * def.range, c.y + dy * def.range
     end
   end
+  c.skillTune = w.skillTune and w.skillTune[s.key] or nil
   local r = def.use(w, c, tx, ty)
   if r == false then return false, def.name .. ": nothing to use it on" end
   s.readyAt = w.time + def.cd * ((c.mods and c.mods.cdr) or 1)

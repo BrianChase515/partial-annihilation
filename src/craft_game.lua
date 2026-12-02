@@ -48,10 +48,15 @@ function CG.init(game)
       killer and (" - killed by " .. D.teamName[killer.team] .. " " .. killer.key) or "")) end
   end
   w.onRespawn = function(c)
+    if game.log then game.log:event(string.format("%s hero (%s, L%d) risen", D.teamName[c.team], c.class, c.clevel or 0)) end
     if c.team == 1 then
       game:notice(ARENA.byClass[c.class].name .. " has risen", 2)
       VOICE.say("respawned")
     end
+  end
+  w.onSurrender = function(team)
+    if w:hostile(team, 1) then game:notice(D.teamName[team] .. " has nothing left and surrenders", 4) end
+    if game.log then game.log:event(D.teamName[team] .. " surrenders: no workers, no army, no gold") end
   end
   w.onRevealed = function(team)
     if team == 1 then game:notice("You have no hall left: build one, or the enemy will see your base!", 5)
@@ -269,9 +274,9 @@ end
 
 -- Shift+Q from anywhere: one more worker at your least-busy hall (unless a factory is selected,
 -- where Shift+Q keeps meaning "queue 5 of the first unit")
-function CG.trainWorker(game)
+function CG.trainWorker(game, force)
   local ctx = game:commandContext()
-  if ctx == "factory" then return false end
+  if ctx == "factory" and not force then return false end
   local w = game.world
   local best
   for _, e in ipairs(w.entities) do

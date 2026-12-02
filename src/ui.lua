@@ -939,6 +939,11 @@ function UI.drawSidebar(game)
   if game.arena then return end
   if not game.showSidebar then return end
   local items, nf, nb = UI.sidebarItems(game)
+  if game.craft then
+    -- (Commander Craft: the worker panel, a third column beside MAKE and HEROES)
+    local hx = 6 + (TILE + 6) * (nb > 0 and 2 or 1)
+    craftUI().drawWorkerPanel(game, hx, UI.TOP_H + 24, TILE)
+  end
   if nf + nb == 0 then return end
   local mx, my = love.mouse.getPosition()
   lg.setFont(font(11))
@@ -1014,6 +1019,7 @@ end
 
 function UI.sidebarClick(game, x, y, b)
   if not game.showSidebar then return false end
+  if game.craft and craftUI().workerPanelClick(game, x, y, b) then return true end
   local items = UI.sidebarItems(game)
   for _, it in ipairs(items) do
     if not it.more and x >= it.x and x <= it.x + it.w and y >= it.y and y <= it.y + it.h then

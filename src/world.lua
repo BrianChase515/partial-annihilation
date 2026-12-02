@@ -846,10 +846,11 @@ function W:separate(dt)
       self:query(e.x, e.y, r1 + 20, function(o)
         -- (a unit fleeing slips past enemies instead of shoving through them)
         -- (workers - peons, peasants - pass through friendly units and they through them: one
-        -- unit parked by a mine or a hall can't jam the gold line)
+        -- unit parked by a mine or a hall can't jam the gold line; idle ones still make room)
         if o ~= e and o.alive and not o.def.building and (o.def.domain == "air") == air
           and not ((e.retreating or o.retreating) and o.team and e.team and self.ally[o.team] ~= self.ally[e.team])
-          and not ((e.def.worker or o.def.worker) and o.team and e.team and self.ally[o.team] == self.ally[e.team])
+          and not ((e.def.worker or o.def.worker) and o.team and e.team and self.ally[o.team] == self.ally[e.team]
+            and (#e.orders > 0 or #o.orders > 0)) -- (two idle ones still spread out: no stacked piles)
           and not (e.phasing or o.phasing) then -- (Commander Wars: a dashing Commander goes straight through)
           local dx, dy = e.x - o.x, e.y - o.y
           local d2 = dx * dx + dy * dy

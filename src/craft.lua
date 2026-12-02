@@ -37,6 +37,7 @@ function C.setup(w, opts)
   local st = { pending = {}, wrecks = {}, zones = {}, mines = {}, camps = {}, heroes = {}, kills = {}, lost = {} }
   w.craft = st
   w.hs = st
+  w.skillTune = C.SKILL_TUNE
   w.teams[0] = w.teams[0] or { neutral = true, metal = 0, energy = 0, mStore = 0, eStore = 0, mIncome = 0, eIncome = 0,
     mSpend = 0, eSpend = 0, incomeMul = 1, lastAttacked = -99, gold = 0, wood = 0 }
   local players = opts.players or {}
@@ -93,6 +94,7 @@ function C.setup(w, opts)
       c.x, c.y = nx and (nx + 0.5) * w.T or hx, ny and (ny + 0.5) * w.T or hy + 120
     end
     c.homeX, c.homeY = c.x, c.y
+    C.heroKit(w, c)
     w.teams[t].startX, w.teams[t].startY = hx, hy
   end
   -- neutral creep camps (hero experience, and the middle mine's guards)
@@ -162,6 +164,16 @@ function C.makeHero(w, c, cls)
   return c
 end
 
+-- per-skill Craft damage dials (Arena keeps its own numbers). The Arena's pulse skills were made
+-- for heroes against heroes with Arena health; against Craft creeps and workers they carried a
+-- whole camp per cast. Warcraft III's Thunder Clap takes about a quarter of a level-1 creep's
+-- health per cast; these keep an AoE at a camp-softening share, not a camp-clearing one
+C.SKILL_TUNE = {
+  hammers = 0.5,    -- 720 to everything within 175 every 12 s (60 a second to each), the Warden's camp-eraser
+  whirlwind = 0.65, -- 540 within 140 every 13 s
+  cyclone = 0.7,    -- 544 within 200 every 14 s, and a slow
+}
+
 -- per-class Craft adjustments (Arena keeps its own numbers)
 C.ROLE_TUNING = {
   -- the tank: holds the line, doesn't win fights alone
@@ -178,6 +190,13 @@ C.ROLE_TUNING = {
   -- the ranged carry: weak early, grows more per level than anyone
   -- the ranged carry: fragile and weak in a brawl, but quicker on his feet than anyone (keep them at
   -- the edge of his long range) and growing more per level
+  -- (no base bonus at all, and his drones need corpses first: bottom of every camp test - 4 of 12
+  -- small camps at level 3, 1 of 12 big ones at level 5 - so a little sturdier and harder hitting)
+  -- (and his reach was shorter than a gnoll archer's: kiting the brutes walked him into its fire)
+  reclaimer = function(c)
+    c.maxhp = math.floor(c.maxhp * 1.15); c.hp = c.maxhp; c.mods.dmg = c.mods.dmg * 1.2
+    c.mods.range = (c.mods.range or 1) * tonumber(os.getenv("PA_RECLRANGE") or 1.2)
+  end,
   ranger = function(c)
     c.mods.dmg = c.mods.dmg * 1.15; c.mods.levelDmg = 1.05 -- (was 1.3: won two games in three in testing)
     c.maxhp = math.floor(c.maxhp * 1.15); c.hp = c.maxhp
@@ -210,6 +229,7 @@ function C.spawnHero(w, team, cls, x, y)
   for _, h in ipairs(C.heroesOf(w, team, true)) do best = math.max(best, h.clevel or 0) end
   local start = math.floor(best / 2)
   if start >= 1 then ARENA.commanderXP(w, c, ARENA.THRESHOLDS[start], true) end
+  C.heroKit(w, c)
   if w.onHeroJoined then w.onHeroJoined(c) end
   return c
 end
@@ -363,6 +383,30 @@ end
 
 -- a new (or risen) hero heads for the altar's rally: a spot, or a unit of yours (right-click
 -- your hero with the altar selected) - he walks over and joins it there
+-- a hero that appeared inside its building walks out: to the rally point if there is one, else
+-- to the nearest open tile in front of it (not a tree, not another building)
+-- the Reclaimer is a summoner whose drones come from wrecks - and a fresh camp has none, so on
+-- his own he was the weakest hero at every level. In Craft he walks out with two drones (topped
+-- up to two whenever he rises again), as Warcraft's summoners have their summons from level 1
+C.RECLAIMER_DRONES = tonumber(os.getenv("PA_RECLDRONES") or 2)
+function C.heroKit(w, c)
+  if not (c and c.alive and c.class == "reclaimer") then return end
+  local have = 0
+  for _, e in ipairs(w.entities) do if e.alive and e.owner == c and e.key == "drone" then have = have + 1 end end
+  if have < C.RECLAIMER_DRONES then ARENA.summon(w, c, "drone", C.RECLAIMER_DRONES - have, nil, math.floor((c.clevel or 1) / 3)) end
+end
+
+function C.stepOut(w, c, f)
+  if not (c and c.alive) then return end
+  if f.rally then return C.heroToRally(w, c, f) end
+  local ex, ey = f.tx + math.floor(f.def.w / 2), f.ty + f.def.h
+  local nx, ny = w.map:nearestTile(ex, ey, function(tx, ty) return w.map:passable("land", tx, ty) end, 8)
+  if nx then
+    local x, y = w.map:center(nx, ny)
+    w:issue(c, { type = "move", x = x, y = y })
+  end
+end
+
 function C.heroToRally(w, c, f)
   local r = f.rally
   if not r or not c.alive then return end
@@ -380,9 +424,8 @@ function C.produce(w, f, key)
   if f.paid then table.remove(f.paid, 1) end
   local tm = w.teams[f.team]
   if d.heroRecruit then
-    local x, y = f.x, f.y + f.def.h * w.T * 0.5 + 30
-    local c = C.spawnHero(w, f.team, d.heroRecruit, x, y)
-    C.heroToRally(w, c, f)
+    local c = C.spawnHero(w, f.team, d.heroRecruit, f.x, f.y)
+    C.stepOut(w, c, f)
     return true
   end
   if not d.research then return false end
@@ -390,7 +433,7 @@ function C.produce(w, f, key)
   if d.tierUp then
     tm.tier = math.max(tm.tier, d.tierUp)
     for _, e in ipairs(w.entities) do
-      if e.alive and e.team == f.team and e.def.hall then e.maxhp = e.maxhp + 1000; e.hp = e.hp + 1000 end
+      if e.alive and e.team == f.team and e.def.hall then e.maxhp = e.maxhp + C.TIER_HALL_HP; e.hp = e.hp + C.TIER_HALL_HP end
     end
   end
   if d.stat == "weap" then tm.weap = math.max(tm.weap, d.level) end
@@ -590,7 +633,7 @@ end
 
 ---------------------------------------------------------------------------
 -- To Arms: a hall calls the workers around it to fight (a last-ditch defense). Each one first
--- runs to the hall to arm up (trading its tools for weapons and armor: +50% damage, a third less
+-- runs to the hall to arm up (trading its tools for weapons and armor: 2.4x damage, 40% less
 -- damage taken), then fights anything hostile near that hall. Back to Work (or a quiet spell)
 -- sends them back to the hall to disarm, and from there to the job each one left.
 -- Every worker belongs to its NEAREST hall: two halls close together (a tight cluster of
@@ -598,7 +641,7 @@ end
 C.ARMS_R = 900        -- workers this close to the hall answer the call
 C.ARMS_LEASH = 1200   -- militia don't chase past this far from their hall
 C.ARMS_QUIET = 12     -- seconds with no enemy near the hall before they go back on their own
-C.ARMS_DMG, C.ARMS_ARMOR = tonumber(os.getenv("PA_ARMSDMG") or 1.5), tonumber(os.getenv("PA_ARMSARMOR") or 0.65) -- (x2 / 0.5 crushed equal food of any troops; this wins against a fresh raid and loses to an upgraded army)
+C.ARMS_DMG, C.ARMS_ARMOR = tonumber(os.getenv("PA_ARMSDMG") or 2.4), tonumber(os.getenv("PA_ARMSARMOR") or 0.6) -- (Warcraft III: a Militia hits ~4.5x as hard as a Peasant, about a Footman's blow; here 2.4x a worker's blow is about a Footman's, with the unit damage dial) -- (x2 / 0.5 crushed equal food of any troops; this wins against a fresh raid and loses to an upgraded army)
 C.ARMS_AT = 40        -- how close to the hall's edge counts as "at the hall" (arming, disarming)
 
 local function enemyNearHall(w, hall, r)
@@ -827,30 +870,46 @@ function C.nearestDropoff(w, team, x, y, kind)
 end
 
 -- nearest standing tree to a point (tile coords), searching outward
+-- the closest choppable tree (with an open side to stand on), passing over trees that already
+-- have woodcutters at them: a crowd on one tree piles up on one spot, so each worker already
+-- chopping there counts as a few tiles of extra walk
+C.TREE_CROWD = 3 -- tiles of walk one woodcutter on a tree is worth
 function C.nearestTree(w, tx, ty, maxR, bad)
   local map = w.map
+  local crowd = {}
+  for _, e in ipairs(w.entities) do
+    local o = e.alive and e.def.worker and e.orders[1]
+    if o and o.type == "harvest" and o.kind == "wood" and o.tree then
+      local i = o.tree.y * map.w + o.tree.x
+      crowd[i] = (crowd[i] or 0) + 1
+    end
+  end
+  local best, bs, stopAt
   for r = 0, maxR or 14 do
-    local best, bd
+    if stopAt and r > stopAt then break end
     for dy = -r, r do
       for dx = -r, r do
         if math.max(math.abs(dx), math.abs(dy)) == r then
           local x, y = tx + dx, ty + dy
-          if map:inBounds(x, y) and map.terrain[y * map.w + x] == 4 and not (bad and bad[y * map.w + x]) then
+          local i = y * map.w + x
+          if map:inBounds(x, y) and map.terrain[i] == 4 and not (bad and bad[i]) then
             -- must have an open neighbour to stand on
             local open = false
             for _, n in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
               if map:passable("land", x + n[1], y + n[2]) then open = true end
             end
             if open then
-              local d = dx * dx + dy * dy
-              if not bd or d < bd then best, bd = { x = x, y = y }, d end
+              local sc = math.sqrt(dx * dx + dy * dy) + C.TREE_CROWD * (crowd[i] or 0)
+              if not bs or sc < bs then best, bs = { x = x, y = y }, sc end
             end
           end
         end
       end
     end
-    if best then return best end
+    -- (once something is found, look a few rings further for an emptier tree)
+    if best and not stopAt then stopAt = r + C.TREE_CROWD end
   end
+  return best
 end
 
 local function standSpot(w, e, tree)
@@ -1194,11 +1253,17 @@ function C.update(w, dt)
         if not h.alive and h.respawnAt and t >= h.respawnAt and not w.teams[tt].dead then
           local spot = C.reviveSpot(w, tt)
           local cost = C.reviveCost(h)
+          -- (a side too broke to pay still gets its hero back, free, after a long wait: without
+          -- one a beaten side can never recover or even fight on, and the match just stalls)
+          if spot and w.teams[tt].gold < cost and t >= h.respawnAt + C.FREE_REVIVE_WAIT then cost = 0 end
           if spot and w.teams[tt].gold >= cost then
             w.teams[tt].gold = w.teams[tt].gold - cost
-            h.respawnX, h.respawnY = spot.x, spot.y + spot.def.h * w.T * 0.5 + 30
+            -- (rises in the middle of the altar - its own side walks through its buildings - and
+            -- steps out the front onto open ground, never into the woods behind it)
+            h.respawnX, h.respawnY = spot.x, spot.y
             ARENA.respawn(w, h)
-            if spot.def.altar then C.heroToRally(w, h, spot) end
+            C.heroKit(w, h)
+            C.stepOut(w, h, spot)
           end
         end
       end
@@ -1226,6 +1291,35 @@ function C.update(w, dt)
         if e.def.hall then halls[e.team] = true end
       end
     end
+    -- a computer side with no way back gives up rather than make you raze every farm: no
+    -- workers, no army, and nothing it can afford to train at any building it has left (a worker
+    -- at a hall, troops at a barracks). Its hero alone can't rebuild
+    local workers, army = {}, {}
+    for _, e in ipairs(w.entities) do
+      if e.alive and e.team and e.team > 0 and not e.def.building and not e.def.research then
+        if e.def.worker then workers[e.team] = true
+        elseif e.key ~= "commander" and e.def.weapon then army[e.team] = true end
+      end
+    end
+    for tt = 1, w.np do
+      local tm = w.teams[tt]
+      if not tm.dead and blds[tt] and not (w.humanTeams and w.humanTeams[tt]) and not workers[tt] and not army[tt]
+        and not C.canTrainAnything(w, tt) then
+        tm.hopeless = (tm.hopeless or 0) + 1
+        if tm.hopeless >= C.SURRENDER_AFTER then
+          if w.debugDeaths then
+            local left = {}
+            for _, e in ipairs(w.entities) do if e.alive and e.team == tt then left[#left + 1] = e.key end end
+            print(string.format("SURRENDER\tteam %d at %d:%02d - gold %d, hall %s, left: %s", tt, math.floor(w.time / 60), math.floor(w.time % 60),
+              tm.gold, tostring(halls[tt] or false), table.concat(left, " ")))
+          end
+          if w.onSurrender then w.onSurrender(tt) end
+          w:eliminate(tt)
+        end
+      else
+        tm.hopeless = nil
+      end
+    end
     for tt = 1, w.np do
       local tm = w.teams[tt]
       if not tm.dead then
@@ -1248,6 +1342,24 @@ function C.update(w, dt)
 end
 
 -- bringing a hero back costs gold (more for a higher level); no gold, no hero
+-- halls (Warcraft III ratios: Town Hall 1500, Keep 2000, Castle 2500 against a 420 Footman)
+C.TIER_HALL_HP = 650
+-- can this side still buy a unit (not research) at one of its finished buildings?
+function C.canTrainAnything(w, team)
+  local tm = w.teams[team]
+  for _, e in ipairs(w.entities) do
+    if e.alive and e.team == team and e.def.building and e.built >= 1 and e.def.builds then
+      for _, k in ipairs(e.def.builds) do
+        local d = D.units[k]
+        if d and not d.research and not d.heroRecruit and d.cost and (d.cost.gold or 0) <= tm.gold and (d.cost.wood or 0) <= tm.wood
+          and (d.tier or 1) <= (tm.tier or 1) then return true end
+      end
+    end
+  end
+  return false
+end
+C.SURRENDER_AFTER = 15 -- seconds a computer side sits with no way back before it gives up
+C.FREE_REVIVE_WAIT = 45 -- seconds past the revive time a broke side waits for a free one
 function C.reviveCost(h) return 80 + 30 * (h.clevel or 0) end
 
 function C.reviveSpot(w, team)

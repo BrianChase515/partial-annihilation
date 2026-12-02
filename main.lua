@@ -113,7 +113,34 @@ do
   end
 end
 
+-- Test and tool runs (any --flag on the command line except --window): an error prints its
+-- traceback and quits, instead of LOVE's error screen sitting there waiting for a click - a
+-- crashed test then ends and says why, rather than leaving a frozen window up
+local function isToolRun(args)
+  for _, a in ipairs(args or {}) do
+    if type(a) == "string" and a:match("^%-%-%a") and a ~= "--window" and a ~= "--fused" then return true end
+  end
+  return false
+end
+if isToolRun(arg) then
+  -- (runs that work on the title menu itself may stay there)
+  TOOL_RUN = { t0 = 0, menuOk = false }
+  for _, a in ipairs(arg or {}) do
+    if a == "--uishot" or a == "--menushot" or a == "--smoketest" or a == "--updtest" then TOOL_RUN.menuOk = true end
+  end
+  function love.errorhandler(msg)
+    print("ERROR\t" .. tostring(msg) .. "\n" .. debug.traceback("", 2))
+    io.stdout:flush()
+    return nil -- (no error screen: LOVE quits)
+  end
+end
+
 function love.load(args)
+  if TOOL_RUN then
+    TOOL_RUN.t0 = love.timer.getTime()
+    TOOL_RUN.loads = (TOOL_RUN.loads or 0) + 1
+    TOOL_RUN.loadArgs = table.concat(args or {}, " ")
+  end
   fitWindow(args)
   -- the player's settings (window size, camera speeds, volumes); tests run with the defaults
   local SET = require("src.settings")
@@ -130,8 +157,11 @@ function love.load(args)
   love.graphics.setDefaultFilter("linear", "linear")
   love.keyboard.setKeyRepeat(false)
   require("src.sfx").init()
+  if TOOL_RUN then TOOL_RUN.stage = "ghost" end
   require("src.ghost").install() -- Mirror and Nemesis, if this version has unlocked them
+  if TOOL_RUN then TOOL_RUN.stage = "parse" end
   for i, a in ipairs(args or {}) do
+    if TOOL_RUN then TOOL_RUN.seen = (TOOL_RUN.seen or "") .. "[" .. tostring(a) .. "]" end
     if a == "--autotest" then
       autotest = { minutes = tonumber(args[i + 1]) or 15, seed = tonumber(args[i + 2]) or 12345, size = tonumber(args[i + 3]) or 96,
         level1 = tonumber(args[i + 4]) or 5, profile1 = args[i + 5] or "Balanced",
@@ -310,7 +340,23 @@ local function runAutotest()
   local nextReport = 60
   local maxSec = autotest.minutes * 60
   for i, a in ipairs(arg or {}) do if a == "--shotat" then maxSec = tonumber(arg[i + 1]) end end
+  -- (watchdog: a run that takes far longer than it should on the wall clock stops and says where it
+  -- got to, rather than leaving a frozen window behind; PA_WALL sets the limit in seconds. The
+  -- window's events are pumped now and then so the OS doesn't mark it as not responding)
+  local wall = tonumber(os.getenv("PA_WALL") or 240)
+  local nextPump = t0 + 1
   while world.time < maxSec and not world.over do
+    local now = love.timer.getTime()
+    if now >= nextPump then
+      nextPump = now + 1
+      love.event.pump()
+      if now - t0 > wall then
+        print(string.format("WATCHDOG\tstopped after %ds of wall time at game time %d:%02d (of %d:00) - too slow or stuck", now - t0,
+          math.floor(world.time / 60), math.floor(world.time % 60), autotest.minutes))
+        io.stdout:flush()
+        break
+      end
+    end
     world:update(dt)
     for _, ai in ipairs(game.ais) do ai:update(dt) end
     if world.craft and world.time >= nextReport then
@@ -459,6 +505,15 @@ function love.update(dt)
   local MUSIC = require("src.music")
   PAD.update(dt)
   MUSIC.update(dt, state == "menu" and "menu" or nil)
+  if state == "menu" and TOOL_RUN and not TOOL_RUN.menuOk and love.timer.getTime() - TOOL_RUN.t0 > 20 then
+    -- a test run that ended up on the title screen (its arguments lost or not understood) says
+    -- so and quits, instead of sitting there until someone closes it
+    print("STUCK\ta test run is sitting on the title menu - arguments: " .. table.concat(arg or {}, " ")
+      .. " | love.load ran " .. tostring(TOOL_RUN.loads) .. "x with: " .. tostring(TOOL_RUN.loadArgs) ..  " | stage " .. tostring(TOOL_RUN.stage) .. " seen " .. tostring(TOOL_RUN.seen) .. " | autotest " .. tostring(autotest) .. " smoke " .. tostring(smoke) .. " game " .. tostring(game))
+    io.stdout:flush()
+    love.event.quit()
+    return
+  end
   if state == "menu" then
     love.mouse.setGrabbed(false)
     MUSIC.menu(menu and menu:musicMode())

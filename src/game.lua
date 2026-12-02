@@ -2365,7 +2365,7 @@ function G:keypressed(key)
   if self.craft then
     if key == "q" and shift and CG.trainWorker(self) then return end
     if CG.heroKey(self, key) then return end
-    if key == "n" then return end
+    if key == "n" then require("src.craft_ui").trainWorkers(self, shift and 5 or 1); return end
     if key == "c" then CG.cycleHero(self, shift); return end
     if key == "tab" then CG.idleWorker(self); return end
   end

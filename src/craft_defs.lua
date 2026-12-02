@@ -33,7 +33,7 @@ return function(D)
     buildPower = 10, buildRange = 100, melee = true,
     weapon = { damage = 8, range = 55, reload = 1.2, speed = 900, targets = LAND },
     cost = { gold = 75, wood = 0, food = 1, work = 120 }, xp = 15,
-    desc = "Mines gold, chops wood and builds. Right-click a gold mine or a tree to gather. To Arms (J): the workers arm up at their nearest town hall (+50% damage, a third less damage taken; half get slings) and fight near it." })
+    desc = "Mines gold, chops wood and builds. Right-click a gold mine or a tree to gather. To Arms (J): the workers arm up at their nearest town hall (more than double damage, 40% less damage taken; half get slings) and fight near it." })
   U.footman = unit({ name = "Footman", short = "F", radius = 10, hp = 620, speed = 74, sight = 280, melee = true, armor = 0.85,
     weapon = { damage = 14, range = 65, reload = 1.1, speed = 900, targets = LAND },
     cost = { gold = 135, wood = 0, food = 2, work = 160 }, xp = 30,
@@ -65,7 +65,7 @@ return function(D)
     cost = { gold = 280, wood = 70, food = 4, work = 300 }, xp = 60,
     desc = "Air. Hammer-throwing flyer; only ranged attacks can hit it. Needs a Castle." })
 
-  U.v_hall = building({ name = "Town Hall", short = "TH", w = 4, h = 4, hp = 3200, sight = 380, factory = true, buildPower = 10,
+  U.v_hall = building({ name = "Town Hall", short = "TH", w = 4, h = 4, hp = 2200, sight = 380, factory = true, buildPower = 10,
     hall = true, dropoff = { gold = true, wood = true }, food = 12, armor = 0.7,
     builds = { "peasant", "v_keep", "v_castle" },
     cost = { gold = 385, wood = 205, food = 0, work = 1100 },
@@ -87,7 +87,7 @@ return function(D)
   U.v_altar = building({ name = "Altar of Kings", short = "Al", w = 3, h = 3, hp = 1100, sight = 260, factory = true, buildPower = 10, armor = 0.8,
     altar = true, builds = {}, cost = { gold = 180, wood = 50, food = 0, work = 600 },
     desc = "Summons more heroes (up to 3). Fallen heroes rise here." })
-  U.v_tower = building({ name = "Guard Tower", short = "GT", w = 2, h = 2, hp = 900, sight = 420, armor = 0.7,
+  U.v_tower = building({ name = "Guard Tower", short = "GT", w = 2, h = 2, hp = 750, sight = 420, armor = 0.7,
     weapon = { damage = 24, range = 330, reload = 1.0, speed = 800, targets = ALL },
     cost = { gold = 110, wood = 80, food = 0, work = 450 }, desc = "Shoots ground and air." })
   U.v_sanctum = building({ name = "Arcane Sanctum", short = "Sa", w = 3, h = 3, hp = 1100, sight = 260, factory = true, buildPower = 10, armor = 0.8, tier = 2,
@@ -108,7 +108,7 @@ return function(D)
     buildPower = 10, buildRange = 100, melee = true,
     weapon = { damage = 9, range = 55, reload = 1.2, speed = 900, targets = LAND },
     cost = { gold = 75, wood = 0, food = 1, work = 120 }, xp = 15,
-    desc = "Mines gold, chops wood and builds. Right-click a gold mine or a tree to gather. To Arms (J): the workers arm up at their nearest town hall (+50% damage, a third less damage taken; half get slings) and fight near it." })
+    desc = "Mines gold, chops wood and builds. Right-click a gold mine or a tree to gather. To Arms (J): the workers arm up at their nearest town hall (more than double damage, 40% less damage taken; half get slings) and fight near it." })
   U.grunt = unit({ name = "Grunt", short = "G", radius = 11, hp = 850, speed = 72, sight = 280, melee = true, armor = 0.9,
     weapon = { damage = 21, range = 65, reload = 1.2, speed = 900, targets = LAND },
     cost = { gold = 170, wood = 0, food = 3, work = 190 }, xp = 40,
@@ -144,7 +144,7 @@ return function(D)
     cost = { gold = 280, wood = 80, food = 5, work = 320 }, xp = 70,
     desc = "Melee. A towering bull-man; every swing cleaves through everything around the target. Needs a Fortress." })
 
-  U.w_hall = building({ name = "Great Hall", short = "GH", w = 4, h = 4, hp = 3600, sight = 380, factory = true, buildPower = 10,
+  U.w_hall = building({ name = "Great Hall", short = "GH", w = 4, h = 4, hp = 2400, sight = 380, factory = true, buildPower = 10,
     hall = true, dropoff = { gold = true, wood = true }, food = 12, armor = 0.7,
     builds = { "peon", "w_stronghold", "w_fortress" },
     cost = { gold = 385, wood = 185, food = 0, work = 1100 },
@@ -165,7 +165,7 @@ return function(D)
   U.w_altar = building({ name = "Altar of Storms", short = "Al", w = 3, h = 3, hp = 1100, sight = 260, factory = true, buildPower = 10, armor = 0.8,
     altar = true, builds = {}, cost = { gold = 180, wood = 50, food = 0, work = 600 },
     desc = "Summons more heroes (up to 3). Fallen heroes rise here." })
-  U.w_tower = building({ name = "Watch Tower", short = "WT", w = 2, h = 2, hp = 850, sight = 420, armor = 0.7,
+  U.w_tower = building({ name = "Watch Tower", short = "WT", w = 2, h = 2, hp = 700, sight = 420, armor = 0.7,
     weapon = { damage = 26, range = 320, reload = 1.0, speed = 800, targets = ALL },
     cost = { gold = 110, wood = 80, food = 0, work = 450 }, desc = "Shoots ground and air." })
   U.w_lodge = building({ name = "Spirit Lodge", short = "SL", w = 3, h = 3, hp = 1100, sight = 260, factory = true, buildPower = 10, armor = 0.8, tier = 2,
@@ -189,10 +189,10 @@ return function(D)
     U[key] = research({ name = name, short = "T" .. tier, tierUp = tier, tier = tier - 1, after = after,
       cost = { gold = cost[1], wood = cost[2], work = work }, desc = desc })
   end
-  hallUp("v_keep", "Upgrade to Keep", 2, nil, { 320, 210 }, 600, "Tier 2: unlocks Arcane Sanctum, Workshop and new research. +1000 hall health.")
-  hallUp("v_castle", "Upgrade to Castle", 3, "v_keep", { 360, 270 }, 750, "Tier 3: unlocks Knights, the Gryphon Aviary and top research. +1000 hall health.")
-  hallUp("w_stronghold", "Upgrade to Stronghold", 2, nil, { 315, 190 }, 600, "Tier 2: unlocks Spirit Lodge, Beastiary, Demolishers and new research. +1000 hall health.")
-  hallUp("w_fortress", "Upgrade to Fortress", 3, "w_stronghold", { 325, 190 }, 750, "Tier 3: unlocks the Bull Totem, Wyvern Riders and top research. +1000 hall health.")
+  hallUp("v_keep", "Upgrade to Keep", 2, nil, { 320, 210 }, 600, "Tier 2: unlocks Arcane Sanctum, Workshop and new research. +650 hall health.")
+  hallUp("v_castle", "Upgrade to Castle", 3, "v_keep", { 360, 270 }, 750, "Tier 3: unlocks Knights, the Gryphon Aviary and top research. +650 hall health.")
+  hallUp("w_stronghold", "Upgrade to Stronghold", 2, nil, { 315, 190 }, 600, "Tier 2: unlocks Spirit Lodge, Beastiary, Demolishers and new research. +650 hall health.")
+  hallUp("w_fortress", "Upgrade to Fortress", 3, "w_stronghold", { 325, 190 }, 750, "Tier 3: unlocks the Bull Totem, Wyvern Riders and top research. +650 hall health.")
 
   U.r_weap1 = research({ name = "Weapons I", short = "W1", stat = "weap", level = 1, cost = { gold = 100, wood = 50, work = 450 },
     desc = "+20% damage for all your units (not heroes, workers or towers)." })

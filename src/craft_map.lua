@@ -293,9 +293,11 @@ function CM.carved(opts, template)
   self.waterLevel = 0.55
   local ph = rng:random() * 6.28
   local function rot(x, y) return w - 1 - x, h - 1 - y end
+  local keep, marking = {}, false -- (tiles a road crosses: no shore groves on them)
   local function set(x, y, t)
     if x < 2 or y < 2 or x > w - 3 or y > h - 3 then return end
     local i = y * w + x
+    if marking then keep[i] = true end
     terrain[i] = t
     if t == 4 then self.wood[i] = 100 else self.wood[i] = nil end
   end
@@ -321,7 +323,9 @@ function CM.carved(opts, template)
         local f = k / len
         local x, y = a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f
         local ww = hw + 0.8 * math.sin((x + y) * 0.3 + ph)
+        marking = hw < 4 -- (the narrow fords and paths, not the wide inland road)
         blob(x, y, ww, t)
+        marking = false
       end
     end
   end
@@ -395,7 +399,8 @@ function CM.carved(opts, template)
           local j = (y + dy) * w + (x + dx)
           if terrain[j] == M.WATER then nearWater = true end
         end end
-        if nearWater and rng:random() < 0.75 and U.dist(x, y, c, c) > 10 * q then set(x, y, 4) end
+        -- (never on a road or ford, and the middle island stays open all the way to its shore)
+        if nearWater and not keep[i] and rng:random() < 0.75 and U.dist(x, y, c, c) > 13 * q then set(x, y, 4) end
       end
     end
     mine(base[1] - 8, base[2] - 6, 9000, { side = 1 })

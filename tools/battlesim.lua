@@ -2,6 +2,8 @@
 -- fight, many times over, with a summary at the end. Not shipped.
 --   love . --battlesim camp <class|all> [runs] [small|big] [heroLevel]
 --       a lone Commander Craft hero against a creep camp (casts its skills on cooldown)
+--   love . --battlesim chain <class|all> [runs] [heroLevel] [seconds]
+--       a lone hero hunts camp after camp without going home (sustain shows)
 --   love . --battlesim units footman:6 grunt:5 [runs]
 --       two groups of units on open ground (team 1 vs team 2)
 --   love . --battlesim duels <level> [runs]                 every hero against every other, equal level
@@ -253,6 +255,17 @@ local function campFight(class, seed, kind, heroLevel)
   h.x, h.y = map:center(nx, ny)
   h.orders, h.path = {}, nil
   w:issue(h, { type = "amove", x = camp.x, y = camp.y })
+  if os.getenv("BS_DMGTRACE") then
+    local W0, F0 = w.damage, w.fire
+    w.damage = function(self, o, amount, attacker)
+      if attacker == h then print(string.format("DMG %.1f %s %.1f hp %d", self.time, o.key, amount, o.hp)) end
+      return W0(self, o, amount, attacker)
+    end
+    w.fire = function(self, e, o, ...)
+      if e == h then print(string.format("FIRE %.1f at %s %d", self.time, o.key, o.hp)) end
+      return F0(self, e, o, ...)
+    end
+  end
   local t0 = w.time
   local creepHp0 = 0
   for _, u in ipairs(camp.units) do creepHp0 = creepHp0 + u.maxhp end
@@ -262,7 +275,12 @@ local function campFight(class, seed, kind, heroLevel)
     if os.getenv("BS_DBG") then
       local t = {}
       for _, u in ipairs(camp.units) do t[#t + 1] = string.format("%s:%d:%s:%d", u.key, u.alive and u.hp or 0, u.chase and u.chase.key or "-", math.floor(U.dist(u.x, u.y, h.x, h.y))) end
-      print(string.format("T %.1f hero %d  %s", w.time - t0, h.hp, table.concat(t, " ")))
+      local o1 = h.orders[1]
+      local arch
+      for _, u in ipairs(camp.units) do if u.alive and u.key == "gnollarcher" then arch = u end end
+      print(string.format("T %.1f hero %d  %s | ord %s chase %s range %d sight %d canT %s vis %s stun %s", w.time - t0, h.hp, table.concat(t, " "),
+        o1 and o1.type or "-", h.chase and h.chase.key or "-", w:rangeOf(h), w:lookOf(h),
+        arch and tostring(w:canTarget(h, arch)) or "-", arch and tostring(w:isVisible(arch)) or "-", tostring(h.stunUntil and h.stunUntil > w.time) .. " dis " .. tostring(h.disarmed) .. " kite " .. tostring(h.kite ~= nil) .. " rel " .. string.format("%.1f", h.reload or 0) .. " at " .. (h.autoTarget and (h.autoTarget.key .. ":" .. tostring(h.autoTarget.team) .. ":" .. math.floor(h.autoTarget.hp)) or "-") .. " thr " .. (h.kite and h.kite.threat and (h.kite.threat.key .. ":" .. tostring(h.kite.threat.alive)) or "-")))
     end
     local alive = 0
     for _, u in ipairs(camp.units) do if u.alive then alive = alive + 1 end end
@@ -281,6 +299,53 @@ local function campFight(class, seed, kind, heroLevel)
     print("WHY", class, table.concat(sk, ","), h.alive and (left <= 0 and "won" or "timeout") or "died", math.floor(w.time - t0))
   end
   return { win = h.alive and left <= 0, hp = h.alive and h.hp / h.maxhp or 0, t = w.time - t0, campLeft = left / creepHp0 }
+end
+
+-- a hero hunts camp after camp without going home: the next nearest live camp as soon as one
+-- is cleared, levelling (and picking cards) as it goes - what a hero does in a real game in the
+-- first minutes. Sustain (heals, auras) shows here; a single fresh-start camp fight hides it
+local function chainFight(class, seed, heroLevel, limit)
+  local game, w = newWorld(seed, class)
+  local h = w.teams[1].commander
+  local br = brainFor(w, 1, seed)
+  levelUp(w, h, heroLevel, br)
+  local t0 = w.time
+  local cleared, done = 0, {}
+  local hpSpent = 0
+  local function nextCamp()
+    local best, bd
+    for _, cp in ipairs(w.craft.camps) do
+      local alive = false
+      for _, u in ipairs(cp.units) do if u.alive then alive = true end end
+      -- (a sensible hunter leaves the big camps for later; BS_BIG=1 takes them too)
+      if alive and not done[cp] and (#cp.units < 5 or os.getenv("BS_BIG")) then
+        local d = U.dist(cp.x, cp.y, h.x, h.y)
+        if not bd or d < bd then best, bd = cp, d end
+      end
+    end
+    return best
+  end
+  local camp = nextCamp()
+  while camp and h.alive and w.time - t0 < limit do
+    w:issue(h, { type = "amove", x = camp.x, y = camp.y })
+    while w.time - t0 < limit do
+      local hp0 = h.hp
+      for _ = 1, 15 do w:update(1 / 30) end
+      if h.alive and h.hp < hp0 then hpSpent = hpSpent + (hp0 - h.hp) / h.maxhp end
+      think(w, h, br)
+      local alive = 0
+      for _, u in ipairs(camp.units) do if u.alive then alive = alive + 1 end end
+      if not h.alive then break end
+      if alive == 0 then cleared = cleared + 1; done[camp] = true; break end
+      if h.orders[1] == nil then w:issue(h, { type = "amove", x = camp.x, y = camp.y }) end
+    end
+    camp = nextCamp()
+  end
+  local sk = {}
+  for _, v in pairs(h.skills or {}) do sk[#sk + 1] = type(v) == "table" and tostring(v.key) or tostring(v) end
+  table.sort(sk)
+  return { cleared = cleared, alive = h.alive, level = h.clevel or 0, t = w.time - t0, hp = h.alive and h.hp / h.maxhp or 0,
+    skills = table.concat(sk, ","), spent = hpSpent }
 end
 
 local function unitsFight(specA, specB, seed)
@@ -482,6 +547,27 @@ local function run()
       end
       print(string.format("CAMP %-13s %s L%d  wins %d/%d  hero hp left %3.0f%%  time %4.1fs  camp hp left %3.0f%%",
         c, kind, lvl, wins, runs, 100 * hp / runs, t / runs, 100 * left / runs))
+      io.stdout:flush()
+    end
+  elseif what == "chain" then
+    -- love . --battlesim chain <class|all> [runs] [heroLevel] [seconds]
+    local cls = args[2] or "all"
+    local runs = tonumber(args[3]) or 6
+    local lvl = tonumber(args[4]) or 0
+    local limit = tonumber(args[5]) or 180
+    local list = cls == "all" and CLASSES or { cls }
+    for _, c in ipairs(list) do
+      local camps, lived, lv, hp = 0, 0, 0, 0
+      for r = 1, runs do
+        math.randomseed(r * 7919)
+        local res = chainFight(c, 9000 + r, lvl, limit)
+        camps, lv = camps + res.cleared, lv + res.level
+        if res.alive then lived = lived + 1; hp = hp + res.hp end
+        if os.getenv("BS_WHY") then print("WHY", c, res.skills, res.cleared, res.alive and "alive" or "died", math.floor(res.t)) end
+        frame()
+      end
+      print(string.format("CHAIN %-13s from L%d %ds  camps cleared %4.1f  alive at end %d/%d  ends at L%.1f  hp left %3.0f%%",
+        c, lvl, limit, camps / runs, lived, runs, lv / runs, lived > 0 and 100 * hp / lived or 0))
       io.stdout:flush()
     end
   elseif what == "rts" then

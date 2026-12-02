@@ -267,8 +267,8 @@ CU.ORDERS = {
   { "patrol", "Patrol", "P", "Patrol back and forth to a spot." },
   { "flee", "Flee", "F", "A selected hero flees to your hall (+50% speed) and heals there. Only heroes flee: units fight on, and lost ones are rebuilt." },
   { "army", "Army", "Ctrl+A", "Select every fighting unit (not workers)." },
-  { "builder", "Worker", "Tab", "Jump to the next idle worker. Shift+Q trains one at your hall from anywhere." },
-  { "arms", "To Arms", "J", "To Arms: the workers of the selected town hall (or the one nearest the middle of the screen) drop their jobs and run to the hall to trade their tools for weapons and armor - +50% damage and a third less damage taken, against their usual work gear. Half take blades, half take slings (range 240, hit flyers, and keep their distance), so a hero can't simply outrun them all. Then they fight anything near that hall (gold ring: arming up, red: armed). Each worker answers its nearest hall, so with two halls each calls its own crew. Press again for Back to Work: they go back to the hall to disarm (grey), then to the job they left; they also stand down on their own once the hall has been quiet for 12 s." },
+  { "builder", "Worker", "Tab", "Jump to the next idle worker. N trains one at your hall from anywhere (Shift+N: five); the WORKERS panel top left shows who is on which job." },
+  { "arms", "To Arms", "J", "To Arms: the workers of the selected town hall (or the one nearest the middle of the screen) drop their jobs and run to the hall to trade their tools for weapons and armor - more than double damage and 40% less damage taken, against their usual work gear. Half take blades, half take slings (range 240, hit flyers, and keep their distance), so a hero can't simply outrun them all. Then they fight anything near that hall (gold ring: arming up, red: armed). Each worker answers its nearest hall, so with two halls each calls its own crew. Press again for Back to Work: they go back to the hall to disarm (grey), then to the job they left; they also stand down on their own once the hall has been quiet for 12 s." },
   { "cmd", "Hero", "C", "Several heroes selected: switch which one Q W E R control (the selection stays). Otherwise: jump to your next hero. Shift+C always jumps." },
   { "follow", "Follow", "L", "Camera follows the selection." },
   { "help", "Help", "F1", "All controls and tips." },
@@ -336,6 +336,142 @@ function CU.sidebarLists(game)
 end
 
 ---------------------------------------------------------------------------
+-- Worker panel (top left, beside MAKE / HEROES): train one (N, Shift+N five), and how many
+-- workers are on each job - click a job to pick up a mine crew's worth of them (the ones nearest
+-- the middle of the screen), Shift+click for all of them
+
+CU.JOBS = {
+  { "gold", "Gold", { 1, 0.82, 0.25 } },
+  { "wood", "Wood", { 0.6, 0.85, 0.45 } },
+  { "build", "Build", { 0.55, 0.75, 1 } },
+  { "arms", "Arms", { 1, 0.45, 0.35 } },
+  { "idle", "Idle", { 1, 0.65, 0.2 } },
+  { "move", "Walking", { 0.7, 0.75, 0.8 } },
+}
+
+function CU.jobOf(e)
+  if e.militia then return "arms" end
+  if e.inMine then return "gold" end
+  local o = e.orders[1]
+  if not o then return "idle" end
+  if o.type == "harvest" then return o.kind == "wood" and "wood" or "gold" end
+  if o.type == "build" or o.type == "assist" or o.type == "repair" or o.type == "repairzone" then return "build" end
+  return "move"
+end
+
+function CU.workersByJob(w)
+  local by = { gold = {}, wood = {}, build = {}, arms = {}, idle = {}, move = {} }
+  local n = 0
+  for _, e in ipairs(w.entities) do
+    if e.alive and e.team == 1 and e.def.worker and (e.built or 1) >= 1 then
+      local j = CU.jobOf(e)
+      by[j][#by[j] + 1] = e
+      n = n + 1
+    end
+  end
+  return by, n
+end
+
+function CU.drawWorkerPanel(game, x, y, tile)
+  local w = game.world
+  local by, n = CU.workersByJob(w)
+  local r = C.raceOf(w, 1)
+  local wk = r and r.worker
+  local mx, my = love.mouse.getPosition()
+  local pw = tile + 34
+  local panel = { x = x, y = y, w = pw, rows = {} }
+  lg.setFont(font(11))
+  lg.setColor(0.6, 0.66, 0.74)
+  lg.print("WORKERS", x + 2, y - 18)
+  -- the train button: the worker's picture, how many there are, + N
+  local bh = tile
+  local hover = mx >= x and mx <= x + pw and my >= y and my <= y + bh
+  lg.setColor(hover and 0.16 or 0.07, hover and 0.2 or 0.09, hover and 0.26 or 0.12, 0.9)
+  lg.rectangle("fill", x, y, pw, bh, 5)
+  lg.setColor(0.3, 0.38, 0.46)
+  lg.setLineWidth(1)
+  lg.rectangle("line", x + 0.5, y + 0.5, pw - 1, bh - 1, 5)
+  if wk then require("src.ui").drawIcon(wk, x + 22, y + 24, 30, 1) end
+  lg.setFont(font(15))
+  lg.setColor(1, 1, 1)
+  lg.print(tostring(n), x + 42, y + 6)
+  -- (in training at your halls)
+  local q = 0
+  for _, e in ipairs(w.entities) do
+    if e.alive and e.team == 1 and e.def.hall then
+      for _, k in ipairs(e.queue or {}) do if D.units[k] and D.units[k].worker then q = q + 1 end end
+    end
+  end
+  lg.setFont(font(10))
+  if q > 0 then
+    lg.setColor(0.3, 1, 0.4)
+    lg.print("+" .. q, x + 46 + font(15):getWidth(tostring(n)), y + 10)
+  end
+  lg.setColor(0.6, 0.66, 0.74)
+  lg.print("train: N", x + 42, y + 36)
+  panel.train = { x = x, y = y, w = pw, h = bh }
+  -- the jobs
+  local ry = y + bh + 4
+  local rh = 17
+  for _, j in ipairs(CU.JOBS) do
+    local list = by[j[1]]
+    if #list > 0 or (j[1] ~= "arms" and j[1] ~= "move") then
+      local hv = mx >= x and mx <= x + pw and my >= ry and my <= ry + rh
+      lg.setColor(hv and 0.16 or 0.07, hv and 0.2 or 0.09, hv and 0.26 or 0.12, 0.88)
+      lg.rectangle("fill", x, ry, pw, rh, 4)
+      lg.setFont(font(11))
+      local c = j[3]
+      lg.setColor(c[1], c[2], c[3], #list > 0 and 1 or 0.45)
+      lg.print(j[2], x + 6, ry + 2)
+      lg.setColor(1, 1, 1, #list > 0 and 1 or 0.45)
+      local t = tostring(#list)
+      lg.print(t, x + pw - 8 - font(11):getWidth(t), ry + 2)
+      panel.rows[#panel.rows + 1] = { job = j[1], name = j[2], x = x, y = ry, w = pw, h = rh }
+      ry = ry + rh + 2
+    end
+  end
+  panel.h = ry - y
+  game.workerPanel = panel
+end
+
+-- N / the panel's train button: one worker (Shift: five) at your least-busy hall
+function CU.trainWorkers(game, count)
+  local CG = require("src.craft_game")
+  for _ = 1, count or 1 do CG.trainWorker(game, true) end
+end
+
+function CU.selectJob(game, job, all)
+  local w = game.world
+  local by = CU.workersByJob(w)
+  local list = {}
+  for _, e in ipairs(by[job] or {}) do if not e.inMine then list[#list + 1] = e end end
+  if #list == 0 then game:notice("No workers on " .. job, 1); return end
+  if not all and #list > C.MINE_CAP then
+    -- a mine crew's worth: the ones nearest the middle of the screen
+    local sw, sh = love.graphics.getDimensions()
+    local cx, cy = game:screenToWorld(sw / 2, sh / 2)
+    table.sort(list, function(a, b) return U.dist(a.x, a.y, cx, cy) < U.dist(b.x, b.y, cx, cy) end)
+    for i = #list, C.MINE_CAP + 1, -1 do list[i] = nil end
+  end
+  game:select(list)
+  game:notice(string.format("%d %s worker%s selected - right-click a mine or a tree%s", #list, job, #list == 1 and "" or "s",
+    all and "" or " (Shift+click: all of them)"), 1.6)
+end
+
+function CU.workerPanelClick(game, x, y, b)
+  local p = game.workerPanel
+  if not p or x < p.x or x > p.x + p.w or y < p.y or y > p.y + p.h then return false end
+  if b ~= 1 then return true end
+  local shift = love.keyboard.isDown("lshift", "rshift")
+  local t = p.train
+  if y >= t.y and y <= t.y + t.h then CU.trainWorkers(game, shift and 5 or 1); return true end
+  for _, r in ipairs(p.rows) do
+    if y >= r.y and y <= r.y + r.h then CU.selectJob(game, r.job, shift); return true end
+  end
+  return true
+end
+
+---------------------------------------------------------------------------
 -- Help
 
 CU.HELP = [[
@@ -346,8 +482,9 @@ Goal: destroy every enemy building. Lose all of yours and you're out (no hall le
 Economy
   Workers (Peasants / Peons): right-click a GOLD MINE to mine (one worker inside at a time, 5 per mine at most),
   right-click a TREE to chop wood. They carry it to your hall (wood also to a Lumber Mill / War Mill).
-  New workers start gathering by themselves. Tab = next idle worker, Shift+Q = train a worker from anywhere.
-  J = To Arms: the hall's workers run to it to arm up (+50% damage, a third less damage taken; half get slings), then fight near it;
+  New workers start gathering by themselves. Tab = next idle worker, N = train a worker from anywhere (Shift+N: five).
+  The WORKERS panel (top left) counts workers on each job: click a job to pick up five of them, Shift+click for all.
+  J = To Arms: the hall's workers run to it to arm up (more than double damage, 40% less damage taken; half get slings), then fight near it;
   J again sends them back to the hall to disarm, then to work. Each worker answers its nearest hall. Mines run dry: the middle mine is the big one,
   guarded by creeps - kill them for gold and hero experience.
   Everything is paid in full when you order it (right-click a queued unit to cancel and get it back).
@@ -458,7 +595,7 @@ function CU.drawHeroBar(game)
       lg.print("AUTO", tx + nw + 10, ry + 4)
     end
     local status, sc
-    if not h.alive then status, sc = h.respawnAt and string.format("rises in %ds", math.max(0, math.ceil(h.respawnAt - now))) or "fallen", { 1, 0.45, 0.4 }
+    if not h.alive then status, sc = h.respawnAt and (h.respawnAt > now and string.format("rises in %ds", math.ceil(h.respawnAt - now)) or string.format("needs %d gold", C.reviveCost(h))) or "fallen", { 1, 0.45, 0.4 }
     elseif h.offers and #h.offers > 0 then status, sc = "CARD! Z / X", { 1, 0.85, 0.35 }
     elseif w:isFleeing(h) then status, sc = "fleeing", { 1, 0.75, 0.3 }
     elseif hit then status, sc = "under attack", { 1, 0.45, 0.4 }
