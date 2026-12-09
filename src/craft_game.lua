@@ -118,7 +118,10 @@ end
 function CG.selectedBuilders(game)
   local out = {}
   for _, e in ipairs(game:selectedList()) do
-    if e.def.worker and e.built >= 1 then out[#out + 1] = e end
+    -- (armed To Arms militia are fighters: Ctrl+A takes them along with your heroes, and Q W E R
+    -- must stay the hero's)
+    local fighting = e.militia and e.militia.armed and not e.militia.disarming
+    if e.def.worker and e.built >= 1 and not fighting then out[#out + 1] = e end
   end
   return out
 end

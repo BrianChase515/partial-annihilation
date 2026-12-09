@@ -2750,7 +2750,8 @@ function G:retreat(where)
   self:notice("Retreating " .. #list .. " units to " .. name, 1.2)
 end
 
--- Every combat unit you own (not the Commander or constructors)
+-- Every combat unit you own (not the Commander or constructors; in Craft your heroes come too:
+-- losing one isn't losing the game, they're fighters like the rest)
 function G:selectAllArmy()
   -- (not the ones fleeing or powered down for repairs: they'd be dragged back into the fight unarmed)
   local world = self.world
@@ -2758,7 +2759,7 @@ function G:selectAllArmy()
     -- (Craft workers carry tools that count as a weapon: they're never army - except armed
     -- To Arms militia while the call is on)
     if e.def.worker and not (e.militia and e.militia.armed and not e.militia.disarming) then return false end
-    return not e.def.building and e.def.weapon and e.key ~= "commander" and not e.disarmed and not world:isFleeing(e)
+    return not e.def.building and e.def.weapon and (e.key ~= "commander" or world.craft) and not e.disarmed and not world:isFleeing(e)
   end)
   self:select(list)
   self:notice("Selected all " .. #list .. " combat units", 1)

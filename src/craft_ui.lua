@@ -266,7 +266,7 @@ CU.ORDERS = {
   { "guard", "Guard", "U", "Guard: click one of your units (a worker heading out, your hero) - the selected fighters follow it and fight anything that comes near it. Right-clicking a friendly unit does the same." },
   { "patrol", "Patrol", "P", "Patrol back and forth to a spot." },
   { "flee", "Flee", "F", "A selected hero flees to your hall (+50% speed) and heals there. Only heroes flee: units fight on, and lost ones are rebuilt." },
-  { "army", "Army", "Ctrl+A", "Select every fighting unit (not workers)." },
+  { "army", "Army", "Ctrl+A", "Select every fighting unit, heroes included (not workers)." },
   { "builder", "Worker", "Tab", "Jump to the next idle worker. N trains one at your hall from anywhere (Shift+N: five); the WORKERS panel top left shows who is on which job." },
   { "arms", "To Arms", "J", "To Arms: the workers of the selected town hall (or the one nearest the middle of the screen) drop their jobs and run to the hall to trade their tools for weapons and armor - more than double damage and 40% less damage taken, against their usual work gear. Half take blades, half take slings (range 240, hit flyers, and keep their distance), so a hero can't simply outrun them all. Then they fight anything near that hall (gold ring: arming up, red: armed). Each worker answers its nearest hall, so with two halls each calls its own crew. Press again for Back to Work: they go back to the hall to disarm (grey), then to the job they left; they also stand down on their own once the hall has been quiet for 12 s." },
   { "cmd", "Hero", "C", "Several heroes selected: switch which one Q W E R control (the selection stays). Otherwise: jump to your next hero. Shift+C always jumps." },

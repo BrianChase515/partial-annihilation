@@ -2296,6 +2296,34 @@ local function script(mode, secs)
     for i = 1, 10 do opts.players[i] = { ally = i % 2 == 1 and 1 or 2, level = 5 } end
     opts.players[1].class = os.getenv("PA_CLASS") or "ranger"
   end
+  if mode == "craft" and os.getenv("PA_SELARMY") then
+    -- Ctrl+A in Craft: troops, heroes and armed militia, never workers; Q W E R stay the hero's
+    game = startFn({ mode = "craft", size = 88, seed = 31, players = { { human = true, ally = 1, race = "vanguard" }, { ally = 2, level = 1, race = "warband" } } })
+    local w = game.world
+    for _ = 1, 60 do game:update(1 / 30) end
+    local c = w.teams[1].commander
+    local C = require("src.craft")
+    local heroes = C.heroesOf(w, 1, false)
+    local h = heroes[1]
+    if not h then h = w:spawn("commander", 1, w.teams[1].startX or 600, w.teams[1].startY or 600); print("SELARMY spawned a bare commander") end
+    local troop = w:spawn("footman", 1, h.x + 60, h.y); troop.built = 1
+    local workers = w:teamEntities(1, function(e) return e.def.worker end)
+    workers[1].militia = { armed = true, hall = nil }
+    game:selectAllArmy()
+    local CG = require("src.craft_game")
+    print("SELARMY hero", game.selected[h] == true, "troop", game.selected[troop] == true, "militia", game.selected[workers[1]] == true,
+      "worker", game.selected[workers[2]] == true, "context", tostring(game:commandContext()), "active", CG.activeHero(game) == h)
+    w:issue(h, { type = "retreat", x = h.x + 300, y = h.y }); game:selectAllArmy()
+    print("SELARMY fleeing hero selected:", game.selected[h] == true)
+    game:select({ workers[2] }); print("SELARMY worker context", tostring(game:commandContext()))
+    -- Annihilation: the Commander still stays out of it
+    game = startFn({ size = 96, seed = 5, players = { { human = true, ally = 1 }, { ally = 2, level = 1 } } })
+    local w2 = game.world
+    local t2 = w2:spawn("tank", 1, w2.teams[1].startX, w2.teams[1].startY); t2.built = 1
+    game:selectAllArmy()
+    print("SELARMY rts tank", game.selected[t2] == true, "commander", game.selected[w2.teams[1].commander] == true)
+    return
+  end
   if mode == "craft" and os.getenv("PA_DECOY") then
     opts = { mode = "craft", size = 88, seed = 31,
       players = { { human = true, ally = 1, race = "vanguard", class = "ranger" }, { ally = 2, level = 1, race = "warband" } } }
