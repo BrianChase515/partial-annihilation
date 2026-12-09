@@ -121,6 +121,7 @@ function A.save() pcall(love.filesystem.write, A.FILE, ser(A.v)) end
 function A.applies(game)
   local w = game.world
   if game.arena or w.arena then return false end
+  if game.twin or w.twin then return false end -- (Commander Wars: the computer runs your side; these would fight its orders)
   if w.squads then
     if w.wih then return false end
     A.mode = "coh"; return true

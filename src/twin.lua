@@ -192,15 +192,52 @@ function TW.setup(game)
       c.twin = { weapon = "cannon", vx = 0, vy = 0, dashCd = 0, swap = 0, bot = not world.humanTeams[t] or game.opts.autotest,
         kills = 0, face = { shake = 0, lastHp = c.hp, grin = -99, ouch = -99 } }
       c.orders = {}
-      -- the Commander doesn't build in this mode: two constructors start the base instead
+      -- the Commander doesn't build in this mode: a vehicle plant and two constructors start the
+      -- base instead (with only the constructors, killing both in the first minute won the game)
+      local ai = TW.aiOf(game, t)
+      if ai then
+        local bx, by = ai:baseTile()
+        local tx, ty = ai:findSite("landfac", bx, by, 3, 20)
+        if tx then
+          local d = D.units.landfac
+          world:spawn("landfac", t, (tx + d.w / 2) * world.T, (ty + d.h / 2) * world.T, 1)
+        end
+      end
       for k = 1, 2 do
         local bx, by = freeSpot(world, c.x, c.y, 46 + k * 10)
         world:spawn("builder", t, bx, by, 1)
       end
     end
   end
+  world:rebuildGrid()
   game.cam.zoom = TW.ZOOM
   game.showSidebar = false
+end
+
+-- The lifeline: a side with no constructor and no vehicle plant to build one gets a constructor
+-- from its drop pod after a while, as often as it takes. (It's worth nothing to kill: see fromPod)
+TW.LIFELINE = 15
+function TW.lifeline(world, e)
+  local tw = e.twin
+  if world.time < (tw.lifeCheck or 0) then return end
+  tw.lifeCheck = world.time + 0.5
+  for _, o in ipairs(world.entities) do
+    if o.alive and o.team == e.team and (o.key == "builder" or (o.key == "landfac" and o.built >= 1)) then
+      tw.lifeAt = nil
+      return
+    end
+  end
+  if not tw.lifeAt then
+    tw.lifeAt = world.time + TW.LIFELINE
+    if world.onLifeline then world.onLifeline(e.team, false) end
+  elseif world.time >= tw.lifeAt then
+    tw.lifeAt = nil
+    local hx, hy = world:homeOf(e.team)
+    local x, y = freeSpot(world, hx, hy, 46)
+    world:spawn("builder", e.team, x, y, 1).fromPod = true
+    world.effects[#world.effects + 1] = { kind = "levelup", x = x, y = y, t = 0, life = 0.8, size = 30 }
+    if world.onLifeline then world.onLifeline(e.team, true) end
+  end
 end
 
 local function aiOf(game, team)
@@ -279,10 +316,11 @@ local function canHitAimed(world, p, o)
 end
 
 local function bounty(world, src, o)
-  if not src or not src.twin or o.alive or not o.def.cost then return end
+  if not src or not src.twin or o.alive or not o.def.cost or o.fromPod then return end
   local tm = world.teams[src.team]
-  tm.metal = math.min(tm.mStore, tm.metal + (o.def.cost.metal or 0) * TW.BOUNTY.metal)
-  tm.energy = math.min(tm.eStore, tm.energy + (o.def.cost.energy or 0) * TW.BOUNTY.energy)
+  local part = o.def.building and math.min(1, o.built or 1) or 1 -- (half-built, half paid)
+  tm.metal = math.min(tm.mStore, tm.metal + (o.def.cost.metal or 0) * TW.BOUNTY.metal * part)
+  tm.energy = math.min(tm.eStore, tm.energy + (o.def.cost.energy or 0) * TW.BOUNTY.energy * part)
   src.twin.kills = src.twin.kills + 1
   src.twin.face.grin = world.time
 end
@@ -412,6 +450,7 @@ end
 function TW.updateCommander(world, e, dt)
   local tw = e.twin
   e.orders, e.chase = {}, nil -- (e.path stays: the bot keeps its route there)
+  TW.lifeline(world, e)
   -- in the tube or not (the bot reads this too); entering or leaving it is announced to his player
   local wasIn = tw.inTube
   tw.inTube = TW.inTube(world, e)

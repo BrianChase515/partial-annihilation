@@ -2324,6 +2324,35 @@ local function script(mode, secs)
     print("SELARMY rts tank", game.selected[t2] == true, "commander", game.selected[w2.teams[1].commander] == true)
     return
   end
+  if os.getenv("PA_LIFELINE") then
+    -- Commander Wars: kill a side's constructors, then its plant too, and watch what comes back
+    game = startFn({ size = 96, water = 0.2, seed = 9, twin = true, twinLevel = 6, aiV2 = true,
+      players = { { human = true, ally = 1 }, { ally = 2, level = 6 } } })
+    local w = game.world
+    local me = w.teams[1].commander
+    local function run(s) for _ = 1, s * 30 do game:update(1 / 30) end frame() end
+    local function wipe(team, plant)
+      for _, e in ipairs({ unpack(w.entities) }) do
+        if e.alive and e.team == team and (e.key == "builder" or (plant and e.key == "landfac")) then
+          e.cmdHit = { [me] = w.time }
+          w:kill(e, me)
+        end
+      end
+    end
+    local function say(label)
+      local n = {}
+      for _, e in ipairs(w.entities) do if e.alive and e.team == 2 then n[e.key] = (n[e.key] or 0) + 1 end end
+      print("LIFELINE", string.format("%.1f", w.time), label, "builders", n.builder or 0, "plants", n.landfac or 0, "mex", n.mex or 0, "tanks", n.tank or 0, "my xp", me.cxp)
+    end
+    run(10); say("start"); wipe(2, false); say("constructors killed")
+    for _ = 1, 4 do run(15); say("  plant alive") end
+    wipe(2, true); say("plant and constructors killed")
+    run(10); say("  +10"); run(7); say("  +17")
+    wipe(2, true); say("pod's one killed (xp same?)"); run(17); say("  +17")
+    for _ = 1, 4 do run(30); say("  rebuilding") end
+    wipe(1, true); run(1)
+    return
+  end
   if mode == "craft" and os.getenv("PA_DECOY") then
     opts = { mode = "craft", size = 88, seed = 31,
       players = { { human = true, ally = 1, race = "vanguard", class = "ranger" }, { ally = 2, level = 1, race = "warband" } } }
@@ -2880,6 +2909,18 @@ local function script(mode, secs)
   end
   pending = "uishot_" .. mode .. ".png"
   frame(); frame()
+  if os.getenv("PA_SKILLCLICK") and w.arena then
+    -- click each skill tile on the Arena's card: instant ones cast, aimed ones wait for a map click
+    local c = w.teams[1].commander
+    for slot, r in pairs(game.cmdCard.skills or {}) do
+      local sk = c.skills and c.skills[slot]
+      if sk then sk.readyAt = 0; c.energy = c.energy end
+      game.mode = nil
+      local hit = require("src.ui").click(game, r.x + 5, r.y + 5, 1)
+      print("SKILLCLICK", slot, r.def and r.def.name or "-", "aim", r.def and r.def.aim or "-", "hit", hit, "mode", tostring(game.mode), "slot", tostring(game.skillSlot), "cooling", sk and sk.readyAt > w.time or false)
+      game.mode = nil
+    end
+  end
   if os.getenv("PA_OVER") and w.arena then
     require("src.arena").eliminateSide(w, 2)
     for _ = 1, 30 do game:update(1 / 30); frame() end

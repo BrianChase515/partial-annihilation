@@ -1643,21 +1643,25 @@ function W:kill(o, attacker)
   end
   -- Commander XP: metal value of anything he damaged in the last 6 seconds before it died
   local credited = {}
-  if o.cmdHit and not self.arena then
+  -- (Commander Wars: the pod's free constructors teach nothing, or a side could be farmed for them)
+  if o.cmdHit and not self.arena and not o.fromPod then
     for c, t in pairs(o.cmdHit) do
       if c.alive and self.time - t <= 6 then
         credited[c] = true
-        self:commanderXP(c, (o.def.cost and o.def.cost.metal) or 400)
+        -- (Commander Wars: a half-built building is worth what's built of it - a rushed side keeps
+        -- putting up plants, and each would otherwise pay in full)
+        local part = self.twin and o.def.building and math.min(1, o.built or 1) or 1
+        self:commanderXP(c, ((o.def.cost and o.def.cost.metal) or 400) * part)
       end
     end
   end
   -- (Annihilation) leadership: a Commander also learns from what his army kills near him
   local tn = self.rtsTune
-  if tn and (tn.lead or 0) > 0 and attacker and attacker.team and o.team and self:hostile(attacker.team, o.team) then
+  if tn and (tn.lead or 0) > 0 and not o.fromPod and attacker and attacker.team and o.team and self:hostile(attacker.team, o.team) then
     local c = self.teams[attacker.team] and self.teams[attacker.team].commander
     if c and c.alive and c.key == "commander" and not credited[c] and c ~= attacker
       and U.dist2(c.x, c.y, o.x, o.y) < (tn.leadR or 600) ^ 2 then
-      self:commanderXP(c, ((o.def.cost and o.def.cost.metal) or 100) * tn.lead)
+      self:commanderXP(c, ((o.def.cost and o.def.cost.metal) or 100) * tn.lead * (self.twin and o.def.building and math.min(1, o.built or 1) or 1))
     end
   end
   if self.debugDeaths and attacker and attacker.key == "scout" and os.getenv("PA_DEBUG_AI") then

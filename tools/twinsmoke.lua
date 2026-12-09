@@ -43,6 +43,13 @@ local function script(minutes)
   local builders = 0
   for _, e in ipairs(w.entities) do if e.team == 1 and e.key == "builder" then builders = builders + 1 end end
   check("starting constructors", builders == 2)
+  for t = 1, w.np do
+    local f
+    for _, e in ipairs(w.entities) do if e.team == t and e.key == "landfac" and e.built >= 1 then f = e end end
+    local hx, hy = w:homeOf(t)
+    check("starting vehicle plant, side " .. t, f ~= nil, f and string.format("%d from the pod", U.dist(f.x, f.y, hx, hy)))
+  end
+  check("no Auto in Commander Wars", not require("src.automation").applies(game))
   local function run(sec, each)
     local n = math.floor(sec * 30)
     for i = 1, n do

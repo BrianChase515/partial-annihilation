@@ -698,7 +698,8 @@ function UI.drawCommanderCard(game)
   local c = world.teams[1].commander
   if not c or c.key ~= "commander" then return end -- (Post-Apocalypse has no Commander)
   local w = lg.getWidth()
-  local bw, bh = UI.SCORE_W, 58
+  local skills = game.arena and world.heroes -- (the Arena: his skills and their cooldowns too, as in Craft)
+  local bw, bh = UI.SCORE_W, skills and 90 or 58
   local x, y = w - bw - 10, (world.score and game.scoreBottom or UI.TOP_H) + 6
   game.cmdCard = { x = x, y = y, w = bw, h = bh }
   local hitRecently = c.alive and world.time - (c.lastHit or -99) < 1.2
@@ -748,6 +749,23 @@ function UI.drawCommanderCard(game)
   lg.rectangle("fill", x + 10, y + 43, bw - 20, 6, 2)
   if max then lg.setColor(1, 0.85, 0.3) else lg.setColor(0.65, 0.55, 1) end
   lg.rectangle("fill", x + 10, y + 43, (bw - 20) * xf, 6, 2)
+  if skills then
+    local tip
+    game.cmdCard.skills = craftUI().skillTiles(c, world.time, x + 10, y + 56, bw - 20,
+      function(def, slot) tip = def end, { "L2", "L4", "L8", "L6" })
+    if tip then
+      -- (beside the card: the panels under it are drawn later)
+      local text = tip.name .. (tip.ult and "  (ultimate)" or "") .. "\n" .. tip.desc ..
+        string.format("\nCooldown %ds.  Click to cast%s.", tip.cd, tip.aim == "point" and ", then click the map" or "")
+      local ww = 260
+      local _, lines = font(12):getWrap(text, ww)
+      local bx = x - ww - 20
+      panelBox(bx, y, ww + 12, #lines * font(12):getHeight() + 12, 0.97)
+      lg.setFont(font(12))
+      lg.setColor(0.9, 0.93, 0.97)
+      lg.printf(text, bx + 6, y + 6, ww)
+    end
+  end
 end
 
 -- Arena jungle maps: who holds which shrine and what it's worth, the Crest, and the Colossus
@@ -877,6 +895,12 @@ function UI.cmdCardClick(game, x, y)
   local r = game.cmdCard
   if r and x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h then
     local c = game.world.teams[1].commander
+    for slot, sr in pairs(r.skills or {}) do
+      if sr.def and x >= sr.x and x <= sr.x + sr.w and y >= sr.y and y <= sr.y + sr.h then
+        if c and c.alive then game:orderAction("skill" .. slot) end
+        return true
+      end
+    end
     if c and c.alive then game:centerOn(c.x, c.y); game:select({ c }) end
     return true
   end

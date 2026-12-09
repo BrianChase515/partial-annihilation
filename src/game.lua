@@ -161,6 +161,12 @@ function G.new(opts)
       self:notice("Out of the tube: weapons online", 1.5)
     end
   end
+  -- Commander Wars: no constructor and no plant to build one - the drop pod sends another
+  world.onLifeline = function(team, here)
+    if team ~= 1 then return end
+    if here then self:notice("A new Constructor has come down at your drop pod", 3)
+    else self:notice(string.format("No Constructors and no Vehicle Plant left: your drop pod sends a Constructor in %ds", require("src.twin").LIFELINE), 5) end
+  end
   world.onArmsOver = function(team, n)
     if team == 1 and n > 0 then self:notice(string.format("All clear: %d workers back to work", n), 2) end
   end

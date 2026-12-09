@@ -539,6 +539,75 @@ local function shortName(name)
   return pick
 end
 
+-- a hero's four skills as tiles across `width`, each with its cooldown as a clock sweep; returns
+-- their rects for clicking, and calls onHover(def, slot, x, y) for the one under the mouse.
+-- unlocks: what an empty slot shows (the Arena: the level that skill comes at)
+function CU.skillTiles(h, now, tx, sy, width, onHover, unlocks)
+  local mx, my = love.mouse.getPosition()
+  local rects = {}
+  local gap = 4
+  local tw = math.floor((width - gap * 3) / 4)
+  for slot = 1, 4 do
+    local sx, th = tx + (slot - 1) * (tw + gap), 26
+    local sk = h.skills and h.skills[slot]
+    local def = sk and ARENA.SKILLS[sk.key]
+    local hov = mx >= sx and mx <= sx + tw and my >= sy and my <= sy + th
+    local ready = def and h.alive and now >= sk.readyAt
+    if def then
+      if slot == 4 then lg.setColor(ready and 0.42 or 0.22, ready and 0.3 or 0.17, ready and 0.08 or 0.06)
+      else lg.setColor(ready and 0.13 or 0.1, ready and 0.3 or 0.15, ready and 0.42 or 0.2) end
+    else
+      lg.setColor(0.1, 0.11, 0.13)
+    end
+    lg.rectangle("fill", sx, sy, tw, th, 4)
+    if def and not ready and h.alive then
+      -- clock sweep: the dark part shrinks as the skill comes back
+      local cdMax = def.cd * ((h.mods and h.mods.cdr) or 1)
+      local left = math.max(0, sk.readyAt - now)
+      local f = math.min(1, left / math.max(0.1, cdMax))
+      lg.setScissor(sx, sy, tw, th)
+      lg.setColor(0, 0, 0, 0.55)
+      lg.arc("fill", sx + tw / 2, sy + th / 2, tw, -math.pi / 2, -math.pi / 2 + f * math.pi * 2)
+      lg.setScissor()
+    elseif ready then
+      -- just came back: a short glow
+      local since = now - sk.readyAt
+      if since < 0.6 then
+        lg.setColor(1, 1, 1, 0.5 * (1 - since / 0.6))
+        lg.rectangle("fill", sx, sy, tw, th, 4)
+      end
+    end
+    lg.setColor(hov and 1 or 0.4, hov and 1 or 0.48, hov and 1 or 0.58, def and 0.9 or 0.4)
+    lg.setLineWidth(1)
+    lg.rectangle("line", sx + 0.5, sy + 0.5, tw - 1, th - 1, 4)
+    -- the stance he's in now
+    local inStance = def and h.stance and (sk.key == h.stance or (sk.key == "eaglestance" and h.stance == "eagle") or h.stance == "avatar" and def.tags[1] == "stance")
+    if inStance then
+      lg.setColor(1, 0.85, 0.35, 0.95)
+      lg.setLineWidth(2)
+      lg.rectangle("line", sx + 1, sy + 1, tw - 2, th - 2, 4)
+      lg.setLineWidth(1)
+    end
+    lg.setFont(font(10))
+    if def then
+      local name = shortName(def.name)
+      lg.setColor(1, 1, 1, ready and 1 or 0.65)
+      lg.print(name, sx + tw / 2 - font(10):getWidth(name) / 2, sy + 2)
+      local sub = ready and ARENA.KEYS[slot]:upper() or string.format("%d", math.ceil(sk.readyAt - now))
+      if not h.alive then sub = "-" end
+      lg.setColor(ready and 0.75 or 1, ready and 0.85 or 0.8, ready and 1 or 0.45)
+      lg.print(sub, sx + tw / 2 - font(10):getWidth(sub) / 2, sy + 13)
+    else
+      lg.setColor(0.4, 0.42, 0.46)
+      local t = unlocks and unlocks[slot] or (slot == 4 and "L6" or "-")
+      lg.print(t, sx + tw / 2 - font(10):getWidth(t) / 2, sy + 7)
+    end
+    rects[slot] = { x = sx, y = sy, w = tw, h = th, def = def }
+    if hov and def then onHover(def, slot, sx, sy + th + 4) end
+  end
+  return rects
+end
+
 CU.HERO_ROW = 64
 
 function CU.drawHeroBar(game)
@@ -614,67 +683,7 @@ function CU.drawHeroBar(game)
     local xf = R.cmdXP(h)
     lg.setColor(0.65, 0.55, 1, 0.9)
     lg.rectangle("fill", tx, ry + 28, hbw * (xf or 0), 2)
-    -- skills
-    local gap = 4
-    local tw = math.floor((hbw - gap * 3) / 4)
-    for slot = 1, 4 do
-      local sx, sy, th = tx + (slot - 1) * (tw + gap), ry + 33, 26
-      local sk = h.skills and h.skills[slot]
-      local def = sk and ARENA.SKILLS[sk.key]
-      local hov = mx >= sx and mx <= sx + tw and my >= sy and my <= sy + th
-      local ready = def and h.alive and now >= sk.readyAt
-      if def then
-        if slot == 4 then lg.setColor(ready and 0.42 or 0.22, ready and 0.3 or 0.17, ready and 0.08 or 0.06)
-        else lg.setColor(ready and 0.13 or 0.1, ready and 0.3 or 0.15, ready and 0.42 or 0.2) end
-      else
-        lg.setColor(0.1, 0.11, 0.13)
-      end
-      lg.rectangle("fill", sx, sy, tw, th, 4)
-      if def and not ready and h.alive then
-        -- clock sweep: the dark part shrinks as the skill comes back
-        local cdMax = def.cd * ((h.mods and h.mods.cdr) or 1)
-        local left = math.max(0, sk.readyAt - now)
-        local f = math.min(1, left / math.max(0.1, cdMax))
-        lg.setScissor(sx, sy, tw, th)
-        lg.setColor(0, 0, 0, 0.55)
-        lg.arc("fill", sx + tw / 2, sy + th / 2, tw, -math.pi / 2, -math.pi / 2 + f * math.pi * 2)
-        lg.setScissor()
-      elseif ready then
-        -- just came back: a short glow
-        local since = now - sk.readyAt
-        if since < 0.6 then
-          lg.setColor(1, 1, 1, 0.5 * (1 - since / 0.6))
-          lg.rectangle("fill", sx, sy, tw, th, 4)
-        end
-      end
-      lg.setColor(hov and 1 or 0.4, hov and 1 or 0.48, hov and 1 or 0.58, def and 0.9 or 0.4)
-      lg.setLineWidth(1)
-      lg.rectangle("line", sx + 0.5, sy + 0.5, tw - 1, th - 1, 4)
-      -- the stance he's in now
-      local inStance = def and h.stance and (sk.key == h.stance or (sk.key == "eaglestance" and h.stance == "eagle") or h.stance == "avatar" and def.tags[1] == "stance")
-      if inStance then
-        lg.setColor(1, 0.85, 0.35, 0.95)
-        lg.setLineWidth(2)
-        lg.rectangle("line", sx + 1, sy + 1, tw - 2, th - 2, 4)
-        lg.setLineWidth(1)
-      end
-      lg.setFont(font(10))
-      if def then
-        local name = shortName(def.name)
-        lg.setColor(1, 1, 1, ready and 1 or 0.65)
-        lg.print(name, sx + tw / 2 - font(10):getWidth(name) / 2, sy + 2)
-        local sub = ready and ARENA.KEYS[slot]:upper() or string.format("%d", math.ceil(sk.readyAt - now))
-        if not h.alive then sub = "-" end
-        lg.setColor(ready and 0.75 or 1, ready and 0.85 or 0.8, ready and 1 or 0.45)
-        lg.print(sub, sx + tw / 2 - font(10):getWidth(sub) / 2, sy + 13)
-      else
-        lg.setColor(0.4, 0.42, 0.46)
-        local t = slot == 4 and "L6" or "-"
-        lg.print(t, sx + tw / 2 - font(10):getWidth(t) / 2, sy + 7)
-      end
-      row.skills[slot] = { x = sx, y = sy, w = tw, h = th, def = def }
-      if hov and def then game.heroBarTip = { def = def, slot = slot, x = sx, y = sy + th + 4 } end
-    end
+    row.skills = CU.skillTiles(h, now, tx, ry + 33, hbw, function(def, slot, sx, by) game.heroBarTip = { def = def, slot = slot, x = sx, y = by } end)
     bar.rows[#bar.rows + 1] = row
   end
   game.heroBar = bar
