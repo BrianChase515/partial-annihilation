@@ -2324,6 +2324,38 @@ local function script(mode, secs)
     print("SELARMY rts tank", game.selected[t2] == true, "commander", game.selected[w2.teams[1].commander] == true)
     return
   end
+  if os.getenv("PA_CONREPAIR") then
+    -- Commander Wars: constructors leave a hurt Commander alone and mend a tank; how long one lasts
+    game = startFn({ size = 96, water = 0.2, seed = 9, twin = true, twinLevel = 6, aiV2 = true,
+      players = { { human = true, ally = 1 }, { ally = 2, level = 6 } } })
+    local w = game.world
+    local c = w.teams[1].commander
+    for _ = 1, 150 do game:update(1 / 30) end
+    game.ais = {}
+    local home = { w:homeOf(1) }
+    c.x, c.y = home[1] + 120, home[2] + 60
+    for _, k in ipairs({ "builder", "seabuilder", "tank" }) do
+      local u = w:spawn(k, 1, home[1] + 900, home[2], 1); print("CONREPAIR health", k, u.hp, u.maxhp, "type by def.hp", u.def.hp); w:remove(u)
+    end
+    local function trial(label, setup)
+      local b = w:spawn("builder", 1, c.x + 60, c.y, 1)
+      local tank = w:spawn("tank", 1, c.x + 90, c.y + 40, 1)
+      c.hp = c.maxhp * 0.4; c.twin.hpMark = c.hp; tank.hp = tank.maxhp * 0.3
+      local h0, t0, onHim = c.hp, tank.hp, 0
+      setup(b, tank)
+      local x0, y0 = b.x, b.y
+      for _ = 1, 240 do game:update(1 / 30); if b.nanoTarget == c or (b.orders[1] and b.orders[1].target == c and b.orders[1].type == "assist") then onHim = onHim + 1 end end
+      print("CONREPAIR", label, "frames on Commander", onHim, "Commander", math.floor(c.hp - h0), "tank +" .. math.floor(tank.hp - t0), "order", b.orders[1] and b.orders[1].type or "none")
+      w:remove(b); w:remove(tank)
+    end
+    trial("ordered onto him", function(b) w:issue(b, { type = "assist", target = c }) end)
+    trial("ordered onto tank", function(b, t) w:issue(b, { type = "assist", target = t }) end)
+    trial("repair zone", function(b) w:issue(b, { type = "repairzone", x = c.x, y = c.y, r = 200 }) end)
+    trial("escorting him", function(b) w:issue(b, { type = "guard", target = c }) end)
+    local AI = require("src.ai2").new(w, 1, 6, "Balanced")
+    trial("AI's own pick", function(b, t) w:rebuildGrid(); local h = AI:findDamaged(b); print("CONREPAIR AI picks", h and h.key); if h then w:issue(b, { type = "assist", target = h }) end end)
+    return
+  end
   if os.getenv("PA_LIFELINE") then
     -- Commander Wars: kill a side's constructors, then its plant too, and watch what comes back
     game = startFn({ size = 96, water = 0.2, seed = 9, twin = true, twinLevel = 6, aiV2 = true,

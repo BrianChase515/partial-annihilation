@@ -1082,7 +1082,8 @@ end
 function AI:findDamaged(b)
   local best, bd
   self.world:query(b.x, b.y, 600, function(e)
-    if e.alive and e.team == self.team and e ~= b and e.built >= 1 and e.hp < e.maxhp * 0.7 then
+    -- (Commander Wars: never the Commander - only his tube repairs him)
+    if e.alive and e.team == self.team and e ~= b and not e.twin and e.built >= 1 and e.hp < e.maxhp * 0.7 then
       local d = U.dist(b.x, b.y, e.x, e.y)
       if d < 600 and self:threatAt(e.x, e.y, 300) == 0 and (not bd or d < bd) then best, bd = e, d end
     end

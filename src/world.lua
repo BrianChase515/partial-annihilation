@@ -258,6 +258,10 @@ function W:spawn(key, team, x, y, built)
   if self.rtsTune then
     local tn = self.rtsTune
     local mul = d.building and (tn.bldhp or 1) or (key == "commander" and (tn.cmdhp or 1) or (tn.unithp or 1))
+    -- (Commander Wars: tougher constructors, so a Commander raiding a base early gets one, not all
+    -- of them, before the garrison towers tell. What counts as light armour goes by def.hp, so the
+    -- cannon is still the gun for them)
+    if self.twin and (key == "builder" or key == "seabuilder") then mul = mul * TWIN.BUILDER_HP end
     if mul ~= 1 then
       e.hpMul = mul
       e.hp = math.floor(d.hp * mul); e.maxhp = e.hp
@@ -576,6 +580,8 @@ function W:issue(e, order, queue)
   if not e.alive then return end
   -- Commander Craft: only workers build and repair (heroes don't lend a hand)
   if self.craft and not e.def.worker and (order.type == "build" or order.type == "assist" or order.type == "repairzone") then return end
+  -- Commander Wars: only his tube repairs a Commander, so a constructor never sets out to try
+  if order.type == "assist" and order.target and order.target.twin then return end
   if e.def.building and not e.def.factory then return end
   if e.def.factory then
     -- factories only take rally points
@@ -2275,7 +2281,7 @@ end
 
 function W:updateAssist(e, o, dt)
   local b = o.target
-  if not b or not b.alive or b.team ~= e.team then self:popOrder(e); return end
+  if not b or not b.alive or b.team ~= e.team or b.twin then self:popOrder(e); return end
   local needsBuild = b.built < 1
   local needsRepair = b.built >= 1 and b.hp < b.maxhp
   local factoryHelp = b.def.factory and b.built >= 1 and #b.queue > 0
@@ -2308,7 +2314,7 @@ end
 W.ESCORT_REACH = 260
 function W:escortRepair(e, o, g, dt)
   local function hurt(b)
-    return b and b.alive and b ~= e and b.team == e.team and (b.built or 1) >= 1 and b.hp < b.maxhp - 0.5
+    return b and b.alive and b ~= e and b.team == e.team and not b.twin and (b.built or 1) >= 1 and b.hp < b.maxhp - 0.5
       and U.dist2(b.x, b.y, g.x, g.y) <= (W.ESCORT_REACH + 40) ^ 2
   end
   local t = o.fix
@@ -2351,7 +2357,7 @@ end
 function W:updateRepairZone(e, o, dt)
   local r2 = (o.r + 24) * (o.r + 24)
   local function needs(b)
-    return b.alive and b ~= e and b.team == e.team and (b.built < 1 or b.hp < b.maxhp - 0.5)
+    return b.alive and b ~= e and b.team == e.team and not b.twin and (b.built < 1 or b.hp < b.maxhp - 0.5)
       and U.dist2(b.x, b.y, o.x, o.y) <= r2
   end
   if not (o.target and needs(o.target)) then

@@ -108,6 +108,7 @@ CONTROLLER (Xbox, PlayStation, Steam Deck)
 Esc: menu    F1: close this]]
 
 -- kills feed the army: this share of the victim's cost goes to the Commander's side
+TW.BUILDER_HP = 1.5 -- constructors' health here, against Annihilation's (see W:spawn)
 TW.BOUNTY = { metal = 0.2, energy = 0.08 }
 
 -- catching up: a Commander two or more levels behind the strongest enemy Commander learns
